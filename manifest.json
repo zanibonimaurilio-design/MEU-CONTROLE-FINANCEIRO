@@ -1,0 +1,12 @@
+{
+  "name": "Meu Financeiro",
+  "short_name": "Financeiro",
+  "description": "Controle financeiro pessoal com caixa diário, agenda e gastos fixos.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7f5",
+  "theme_color": "#153b32",
+  "lang": "pt-BR"
+}

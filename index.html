@@ -51,7 +51,7 @@
       border-bottom: 1px solid var(--borda);
     }
 
-    button, input, select {
+    button, input, select, textarea {
       font: inherit;
       border-radius: 9px;
     }
@@ -106,6 +106,16 @@
       background: white;
       color: var(--texto);
       min-height: 43px;
+    }
+
+    textarea {
+      width: 100%;
+      border: 1px solid #bfcec4;
+      padding: 10px;
+      background: white;
+      color: var(--texto);
+      min-height: 110px;
+      resize: vertical;
     }
 
     input[type="file"] { padding: 7px; }
@@ -167,6 +177,12 @@
     .item p { margin: 3px 0; }
     .item button { padding: 8px 10px; font-size: 13px; }
 
+    .nota-texto {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 4px 0 0;
+    }
+
     .barra-linha { margin: 12px 0; }
     .barra-cabecalho {
       display: flex;
@@ -209,6 +225,10 @@
     .calendario button.tem-evento {
       background: #bde3ca;
       font-weight: bold;
+    }
+
+    .calendario button.tem-nota {
+      box-shadow: inset 0 -5px 0 #e0a526;
     }
 
     .calendario button.selecionado {
@@ -403,8 +423,8 @@
 
         <div id="calendario" class="calendario" style="margin-top: 14px"></div>
         <p class="pequeno">
-          Toque em um dia para selecioná-lo. Os dias com compromissos
-          aparecem destacados.
+          Toque em um dia para selecioná-lo. Verde: dia com compromisso.
+          Barra amarela: dia com anotação.
         </p>
       </div>
 
@@ -435,6 +455,26 @@
 
         <h3>Compromissos do mês</h3>
         <div id="listaCompromissos"></div>
+      </div>
+
+      <div class="cartao">
+        <h2>Anotações</h2>
+
+        <form id="formNota">
+          <label for="dataNota">Data da anotação</label>
+          <input type="date" id="dataNota" required>
+
+          <label for="textoNota" style="margin-top: 12px">Anotação</label>
+          <textarea id="textoNota" maxlength="2000" required
+            placeholder="Ex.: recebi o décimo terceiro"></textarea>
+
+          <div class="acoes">
+            <button type="submit">Salvar anotação</button>
+          </div>
+        </form>
+
+        <h3>Anotações do mês</h3>
+        <div id="listaNotas"></div>
       </div>
     </section>
 
@@ -479,7 +519,8 @@
       caixas: {},
       lancamentos: [],
       fixos: [],
-      compromissos: []
+      compromissos: [],
+      notas: []
     });
 
     let dados;
@@ -499,6 +540,8 @@
       ) {
         throw new Error("Dados inválidos.");
       }
+
+      if (!Array.isArray(dados.notas)) dados.notas = [];
     } catch (erro) {
       alert(
         "Não foi possível ler os dados salvos. " +
@@ -929,6 +972,10 @@
           (a.data + a.hora).localeCompare(b.data + b.hora)
         );
 
+      const notasMes = dados.notas
+        .filter(item => item.data.startsWith(mes))
+        .sort((a, b) => a.data.localeCompare(b.data));
+
       let html = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
         .map(dia => `<div class="dia-semana">${dia}</div>`)
         .join("");
@@ -938,16 +985,19 @@
       for (let dia = 1; dia <= quantidadeDias; dia++) {
         const data = `${mes}-${String(dia).padStart(2, "0")}`;
         const temEvento = itens.some(item => item.data === data);
+        const temNota = notasMes.some(item => item.data === data);
 
         html += `
           <button type="button"
             class="${temEvento ? "tem-evento" : ""} ${
+              temNota ? "tem-nota" : ""
+            } ${
               selecionado === data ? "selecionado" : ""
             }"
             data-dia="${data}"
             aria-label="${dataBonita(data)}${
               temEvento ? ", com compromisso" : ""
-            }">
+            }${temNota ? ", com anotação" : ""}">
             ${dia}
           </button>
         `;
@@ -972,6 +1022,21 @@
             </div>
           `).join("")
         : '<p class="pequeno">Nenhum compromisso neste mês.</p>';
+
+      $("listaNotas").innerHTML = notasMes.length
+        ? notasMes.map(item => `
+            <div class="item">
+              <div>
+                <strong>${dataBonita(item.data)}</strong>
+                <p class="nota-texto">${escapar(item.texto)}</p>
+              </div>
+              <button type="button" class="perigo"
+                data-excluir-nota="${escapar(item.id)}">
+                Excluir
+              </button>
+            </div>
+          `).join("")
+        : '<p class="pequeno">Nenhuma anotação neste mês.</p>';
     }
 
     $("mesAgenda").addEventListener("change", renderizarAgenda);
@@ -981,11 +1046,18 @@
       renderizarAgenda();
     });
 
+    $("dataNota").addEventListener("change", () => {
+      const data = $("dataNota").value;
+      if (data) $("mesAgenda").value = data.slice(0, 7);
+      renderizarAgenda();
+    });
+
     $("calendario").addEventListener("click", evento => {
       const botao = evento.target.closest("[data-dia]");
       if (!botao) return;
 
       $("dataCompromisso").value = botao.dataset.dia;
+      $("dataNota").value = botao.dataset.dia;
       renderizarAgenda();
     });
 
@@ -1018,6 +1090,33 @@
       });
     });
 
+    $("formNota").addEventListener("submit", evento => {
+      evento.preventDefault();
+
+      const data = $("dataNota").value;
+      const texto = $("textoNota").value.trim();
+
+      if (!data || !texto) return;
+
+      if (alterar(() => {
+        dados.notas.push({ id: idNovo(), data, texto });
+        $("mesAgenda").value = data.slice(0, 7);
+      })) {
+        $("textoNota").value = "";
+      }
+    });
+
+    $("listaNotas").addEventListener("click", evento => {
+      const botao = evento.target.closest("[data-excluir-nota]");
+      if (!botao || !confirm("Excluir esta anotação?")) return;
+
+      alterar(() => {
+        dados.notas = dados.notas.filter(
+          item => item.id !== botao.dataset.excluirNota
+        );
+      });
+    });
+
     $("exportar").addEventListener("click", () => {
       const arquivo = new Blob([JSON.stringify(dados, null, 2)], {
         type: "application/json"
@@ -1043,7 +1142,8 @@
         Array.isArray(objeto.caixas) ||
         !Array.isArray(objeto.lancamentos) ||
         !Array.isArray(objeto.fixos) ||
-        !Array.isArray(objeto.compromissos)
+        !Array.isArray(objeto.compromissos) ||
+        (objeto.notas !== undefined && !Array.isArray(objeto.notas))
       ) return false;
 
       const dataValida = valor =>
@@ -1084,8 +1184,14 @@
         typeof item.titulo === "string"
       );
 
+      const notasValidas = (objeto.notas || []).every(item =>
+        item && typeof item.id === "string" &&
+        dataValida(item.data) &&
+        typeof item.texto === "string"
+      );
+
       return caixasValidos && lancamentosValidos &&
-        fixosValidos && compromissosValidos;
+        fixosValidos && compromissosValidos && notasValidas;
     }
 
     $("importar").addEventListener("click", async () => {
@@ -1103,6 +1209,8 @@
         if (!backupValido(recebido)) {
           throw new Error("Formato de backup inválido.");
         }
+
+        if (!Array.isArray(recebido.notas)) recebido.notas = [];
 
         if (!confirm(
           "Todos os dados atuais serão substituídos. Deseja continuar?"
@@ -1131,6 +1239,7 @@
     $("mesFixo").value = dataAtual.slice(0, 7);
     $("mesAgenda").value = dataAtual.slice(0, 7);
     $("dataCompromisso").value = dataAtual;
+    $("dataNota").value = dataAtual;
 
     renderizarTudo();
 

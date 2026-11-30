@@ -23,7 +23,268 @@
 
     * { box-sizing: border-box; }
 
-    body {
+    body <script>
+(() => {
+  const nav = $('navegacao');
+  [['cofrinho', 'Cofrinho'], ['emergencia', 'Emergência']].forEach(([aba, texto]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.aba = aba; b.textContent = texto;
+    nav.insertBefore(b, nav.lastElementChild);
+  });
+
+  const s1 = document.createElement('section');
+  s1.id = 'cofrinho';
+  s1.innerHTML = `
+    <div class="cartao">
+      <h2>Cofrinhos</h2>
+      <form id="cfNovo">
+        <div class="grade">
+          <div><label for="cfNome">Nome do cofrinho</label><input id="cfNome" maxlength="60" required placeholder="Ex.: Reserva de emergência"></div>
+          <div><label for="cfMeta">Meta em reais (opcional)</label><input id="cfMeta" type="number" min="0" step="0.01"></div>
+          <button type="submit">Criar cofrinho</button>
+        </div>
+      </form>
+      <div id="cfLista"></div>
+    </div>
+    <div class="cartao">
+      <h2>Guardar ou retirar</h2>
+      <form id="cfMov">
+        <div class="grade">
+          <div><label for="cfEscolha">Cofrinho</label><select id="cfEscolha" required></select></div>
+          <div><label for="cfTipo">Tipo</label><select id="cfTipo"><option value="deposito">Guardar</option><option value="retirada">Retirar</option></select></div>
+          <div><label for="cfValor">Valor em reais</label><input id="cfValor" type="number" min="0.01" step="0.01" required></div>
+          <div><label for="cfData">Data</label><input id="cfData" type="date" required></div>
+          <div><label for="cfDesc">Descrição (opcional)</label><input id="cfDesc" maxlength="100"></div>
+          <button type="submit">Registrar</button>
+        </div>
+      </form>
+      <p class="pequeno">Guardar ou retirar é só uma transferência registrada aqui. Não cria entrada nem saída no caixa.</p>
+    </div>
+    <div class="cartao">
+      <h2>Histórico do cofrinho</h2>
+      <label for="cfConsulta">Cofrinho</label>
+      <select id="cfConsulta"></select>
+      <div id="cfHistorico" style="margin-top:10px"></div>
+    </div>`;
+
+  const s2 = document.createElement('section');
+  s2.id = 'emergencia';
+  s2.innerHTML = `
+    <div class="cartao">
+      <h2>Nova despesa de emergência</h2>
+      <form id="emNova">
+        <div class="grade">
+          <div><label for="emData">Data</label><input id="emData" type="date" required></div>
+          <div><label for="emDesc">Descrição</label><input id="emDesc" maxlength="100" required placeholder="Ex.: conserto do carro"></div>
+          <div><label for="emCat">Categoria</label><input id="emCat" maxlength="60" required placeholder="Ex.: veículo, saúde, casa"></div>
+          <div><label for="emValor">Valor em reais</label><input id="emValor" type="number" min="0.01" step="0.01" required></div>
+          <div><label for="emOrigem">Pago com</label><select id="emOrigem"><option value="caixa">Caixa</option><option value="cofrinho">Cofrinho</option></select></div>
+          <div id="emCofBox" hidden><label for="emCof">Qual cofrinho</label><select id="emCof"></select></div>
+          <button type="submit">Registrar despesa</button>
+        </div>
+      </form>
+      <p class="pequeno">Pago com o <strong>caixa</strong>: exige o caixa do dia aberto e lança uma saída automaticamente. Pago com o <strong>cofrinho</strong>: desconta o valor do saldo dele. Em nenhum caso a despesa é contada duas vezes.</p>
+    </div>
+    <div class="cartao">
+      <h2>Emergências do mês</h2>
+      <label for="emMes">Mês</label>
+      <input type="month" id="emMes">
+      <div id="emResumo"></div>
+      <h3>Por categoria</h3>
+      <div id="emGrafico"></div>
+      <h3>Despesas</h3>
+      <div id="emLista"></div>
+    </div>`;
+
+  const main = document.querySelector('main');
+  main.insertBefore(s1, $('dados'));
+  main.insertBefore(s2, $('dados'));
+  $('cfData').value = hoje();
+  $('emData').value = hoje();
+  $('emMes').value = hoje().slice(0, 7);
+
+  function preparar2() {
+    ['cofrinhos', 'movCofrinho', 'emergencias'].forEach(k => {
+      if (!Array.isArray(dados[k])) dados[k] = [];
+    });
+  }
+  preparar2();
+
+  const dataOk = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const antigoValidador = backupValido;
+  backupValido = function (o) {
+    if (!antigoValidador(o)) return false;
+    const ok = x => x === undefined || Array.isArray(x);
+    if (!ok(o.cofrinhos) || !ok(o.movCofrinho) || !ok(o.emergencias)) return false;
+    const ids = new Set((o.cofrinhos || []).map(c => c && c.id));
+    return (o.cofrinhos || []).every(c => c && typeof c.id === 'string' && typeof c.nome === 'string' && Number.isSafeInteger(c.meta) && c.meta >= 0)
+      && (o.movCofrinho || []).every(m => m && typeof m.id === 'string' && ids.has(m.cofrinho) && dataOk(m.data) && ['deposito', 'retirada'].includes(m.tipo) && Number.isSafeInteger(m.valor) && m.valor > 0)
+      && (o.emergencias || []).every(e => e && typeof e.id === 'string' && dataOk(e.data) && typeof e.descricao === 'string' && typeof e.categoria === 'string' && Number.isSafeInteger(e.valor) && e.valor > 0 && ['caixa', 'cofrinho'].includes(e.origem));
+  };
+
+  const antigoRender = renderizarTudo;
+  renderizarTudo = function () { preparar2(); antigoRender(); atualizar2(); };
+
+  function saldo(id, ignorar) {
+    return dados.movCofrinho
+      .filter(m => m.cofrinho === id && m.id !== ignorar)
+      .reduce((s, m) => s + (m.tipo === 'deposito' ? m.valor : -m.valor), 0);
+  }
+
+  function atualizar2() {
+    preparar2();
+    const cs = dados.cofrinhos;
+
+    ['cfEscolha', 'cfConsulta', 'emCof'].forEach(id => {
+      const el = $(id), anterior = el.value;
+      el.innerHTML = cs.length
+        ? cs.map(c => `<option value="${escapar(c.id)}">${escapar(c.nome)}</option>`).join('')
+        : '<option value="">Crie um cofrinho</option>';
+      if (cs.some(c => c.id === anterior)) el.value = anterior;
+    });
+
+    const totalGuardado = cs.reduce((s, c) => s + saldo(c.id), 0);
+    $('cfLista').innerHTML = (cs.length ? resumoHTML([{ nome: 'Total guardado', valor: totalGuardado }]) : '') +
+      (cs.length ? cs.map(c => {
+        const sd = saldo(c.id);
+        const pct = c.meta > 0 ? Math.min(100, Math.max(0, sd / c.meta * 100)) : 0;
+        return `<div class="item"><div style="flex:1">
+          <strong>${escapar(c.nome)}</strong>
+          <p>Guardado: <strong>${dinheiro(sd)}</strong></p>
+          ${c.meta > 0 ? `<p class="pequeno">Meta: ${dinheiro(c.meta)} · ${sd >= c.meta ? 'Meta alcançada!' : 'Faltam ' + dinheiro(c.meta - sd)} (${Math.floor(pct)}%)</p>
+          <div class="trilho"><div class="barra" style="width:${pct}%"></div></div>` : '<p class="pequeno">Sem meta definida.</p>'}
+        </div>
+        <button type="button" class="perigo" data-cf-excluir="${escapar(c.id)}">Excluir</button></div>`;
+      }).join('') : '<p class="pequeno">Nenhum cofrinho criado.</p>');
+
+    const cid = $('cfConsulta').value;
+    const movs = dados.movCofrinho.filter(m => m.cofrinho === cid)
+      .sort((a, b) => b.data.localeCompare(a.data));
+    $('cfHistorico').innerHTML = movs.length ? movs.map(m => `
+      <div class="item"><div>
+        <strong>${m.tipo === 'deposito' ? '+ ' : '− '}${dinheiro(m.valor)}</strong>
+        <p class="pequeno">${dataBonita(m.data)} · ${escapar(m.descricao || (m.tipo === 'deposito' ? 'Depósito' : 'Retirada'))}</p>
+      </div>
+      <button type="button" class="perigo" data-cf-mov="${escapar(m.id)}">Excluir</button></div>`).join('')
+      : '<p class="pequeno">Nenhuma movimentação neste cofrinho.</p>';
+
+    const mes = $('emMes').value;
+    const ems = dados.emergencias.filter(e => e.data.startsWith(mes))
+      .sort((a, b) => b.data.localeCompare(a.data));
+    const total = ems.reduce((s, e) => s + e.valor, 0);
+    const porCaixa = ems.filter(e => e.origem === 'caixa').reduce((s, e) => s + e.valor, 0);
+    $('emResumo').innerHTML = resumoHTML([
+      { nome: 'Total no mês', valor: total },
+      { nome: 'Pago pelo caixa', valor: porCaixa },
+      { nome: 'Pago por cofrinho', valor: total - porCaixa }
+    ]);
+
+    const cats = new Map();
+    ems.forEach(e => cats.set(e.categoria, (cats.get(e.categoria) || 0) + e.valor));
+    $('emGrafico').innerHTML = barrasHTML(
+      Array.from(cats, ([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor), 'saida');
+
+    $('emLista').innerHTML = ems.length ? ems.map(e => {
+      const c = dados.cofrinhos.find(x => x.id === e.cofrinho);
+      return `<div class="item"><div>
+        <strong>${escapar(e.descricao)}</strong>
+        <p class="pequeno">${dataBonita(e.data)} · ${escapar(e.categoria)} · ${e.origem === 'caixa' ? 'Caixa' : 'Cofrinho: ' + escapar(c ? c.nome : '?')}</p>
+        <strong>${dinheiro(e.valor)}</strong>
+      </div>
+      <button type="button" class="perigo" data-em-excluir="${escapar(e.id)}">Excluir</button></div>`;
+    }).join('') : '<p class="pequeno">Nenhuma despesa de emergência neste mês.</p>';
+  }
+
+  $('cfNovo').addEventListener('submit', e => {
+    e.preventDefault();
+    const nome = $('cfNome').value.trim();
+    const meta = paraCentavos($('cfMeta').value || 0);
+    if (!nome || !Number.isSafeInteger(meta) || meta < 0) return;
+    if (alterar(() => dados.cofrinhos.push({ id: idNovo(), nome, meta }))) e.target.reset();
+  });
+
+  $('cfMov').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = dados.cofrinhos.find(x => x.id === $('cfEscolha').value);
+    const tipo = $('cfTipo').value, valor = paraCentavos($('cfValor').value);
+    const data = $('cfData').value, desc = $('cfDesc').value.trim();
+    if (!c || !data || !Number.isSafeInteger(valor) || valor <= 0) return;
+    if (tipo === 'retirada' && valor > saldo(c.id)) { alert('Saldo insuficiente neste cofrinho.'); return; }
+    if (alterar(() => dados.movCofrinho.push({ id: idNovo(), cofrinho: c.id, data, tipo, valor, descricao: desc }))) {
+      $('cfValor').value = ''; $('cfDesc').value = ''; $('cfConsulta').value = c.id; atualizar2();
+    }
+  });
+
+  $('cfConsulta').addEventListener('change', atualizar2);
+  $('emMes').addEventListener('change', atualizar2);
+  $('emOrigem').addEventListener('change', () => { $('emCofBox').hidden = $('emOrigem').value !== 'cofrinho'; });
+
+  $('cfLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-cf-excluir]'); if (!b) return;
+    const id = b.dataset.cfExcluir;
+    if (dados.emergencias.some(x => x.cofrinho === id)) { alert('Há despesas de emergência pagas por este cofrinho. Exclua-as primeiro.'); return; }
+    if (!confirm('Excluir este cofrinho e todo o seu histórico?')) return;
+    alterar(() => {
+      dados.cofrinhos = dados.cofrinhos.filter(c => c.id !== id);
+      dados.movCofrinho = dados.movCofrinho.filter(m => m.cofrinho !== id);
+    });
+  });
+
+  $('cfHistorico').addEventListener('click', e => {
+    const b = e.target.closest('[data-cf-mov]'); if (!b) return;
+    const m = dados.movCofrinho.find(x => x.id === b.dataset.cfMov); if (!m) return;
+    if (m.emergencia) { alert('Esta retirada veio de uma despesa de emergência. Exclua a despesa na aba Emergência.'); return; }
+    if (m.tipo === 'deposito' && saldo(m.cofrinho, m.id) < 0) { alert('Não é possível excluir: o saldo ficaria negativo.'); return; }
+    if (!confirm('Excluir esta movimentação?')) return;
+    alterar(() => { dados.movCofrinho = dados.movCofrinho.filter(x => x.id !== m.id); });
+  });
+
+  $('emNova').addEventListener('submit', e => {
+    e.preventDefault();
+    const data = $('emData').value, descricao = $('emDesc').value.trim(), categoria = $('emCat').value.trim();
+    const valor = paraCentavos($('emValor').value), origem = $('emOrigem').value;
+    if (!data || !descricao || !categoria || !Number.isSafeInteger(valor) || valor <= 0) return;
+    let cof = null;
+    if (origem === 'caixa') {
+      const cx = dados.caixas[data];
+      if (!cx || cx.fechado) { alert('Para pagar com o caixa, o caixa dessa data precisa estar aberto.'); return; }
+    } else {
+      cof = dados.cofrinhos.find(x => x.id === $('emCof').value);
+      if (!cof) { alert('Escolha um cofrinho.'); return; }
+      if (valor > saldo(cof.id)) { alert('Saldo insuficiente neste cofrinho.'); return; }
+    }
+    const id = idNovo();
+    if (alterar(() => {
+      dados.emergencias.push({ id, data, descricao, categoria, valor, origem, cofrinho: cof ? cof.id : '' });
+      if (origem === 'caixa') {
+        dados.lancamentos.push({ id: idNovo(), data, tipo: 'saida', descricao: 'Emergência: ' + descricao, categoria, valor, emergencia: id });
+      } else {
+        dados.movCofrinho.push({ id: idNovo(), cofrinho: cof.id, data, tipo: 'retirada', valor, descricao: 'Emergência: ' + descricao, emergencia: id });
+      }
+    })) {
+      $('emDesc').value = ''; $('emCat').value = ''; $('emValor').value = '';
+      $('emMes').value = data.slice(0, 7); atualizar2();
+    }
+  });
+
+  $('emLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-em-excluir]'); if (!b) return;
+    const em = dados.emergencias.find(x => x.id === b.dataset.emExcluir); if (!em) return;
+    if (em.origem === 'caixa') {
+      const cx = dados.caixas[em.data];
+      if (cx && cx.fechado) { alert('O caixa dessa data está fechado. Reabra-o para excluir esta despesa.'); return; }
+    }
+    if (!confirm('Excluir esta despesa? O valor volta ao caixa ou ao cofrinho.')) return;
+    alterar(() => {
+      dados.emergencias = dados.emergencias.filter(x => x.id !== em.id);
+      dados.lancamentos = dados.lancamentos.filter(l => l.emergencia !== em.id);
+      dados.movCofrinho = dados.movCofrinho.filter(m => m.emergencia !== em.id);
+    });
+  });
+
+  atualizar2();
+})();
+</script> {
       margin: 0;
       background: var(--fundo);
       color: var(--texto);

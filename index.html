@@ -1250,5 +1250,154 @@
       });
     }
   </script>
+<script>
+(() => {
+  const botao = document.createElement('button');
+  botao.type = 'button'; botao.dataset.aba = 'cartoes'; botao.textContent = 'Cartões';
+  $('navegacao').insertBefore(botao, $('navegacao').lastElementChild);
+  const secao = document.createElement('section');
+  secao.id = 'cartoes';
+  secao.innerHTML = `
+    <div class="cartao">
+      <h2>Cartões de crédito</h2>
+      <form id="ccNovoCartao">
+        <div class="grade">
+          <div><label for="ccNome">Nome do cartão</label><input id="ccNome" maxlength="60" required></div>
+          <div><label for="ccLimite">Limite total (R$)</label><input id="ccLimite" type="number" min="0.01" step="0.01" required></div>
+          <div><label for="ccFecha">Dia do fechamento</label><input id="ccFecha" type="number" min="1" max="28" step="1" required></div>
+          <div><label for="ccVence">Dia do vencimento</label><input id="ccVence" type="number" min="1" max="28" step="1" required></div>
+          <button type="submit">Cadastrar cartão</button>
+        </div>
+      </form>
+      <p class="pequeno">Para esta versão, os dias de fechamento e vencimento devem ser de 1 a 28.</p>
+      <div id="ccResumo"></div>
+    </div>
+    <div class="cartao">
+      <h2>Nova compra</h2>
+      <form id="ccNovaCompra">
+        <div class="grade">
+          <div><label for="ccEscolha">Cartão</label><select id="ccEscolha" required></select></div>
+          <div><label for="ccDescricao">Descrição</label><input id="ccDescricao" maxlength="100" required></div>
+          <div><label for="ccCategoria">Categoria</label><input id="ccCategoria" maxlength="60" required placeholder="Ex.: alimentação"></div>
+          <div><label for="ccValor">Valor total (R$)</label><input id="ccValor" type="number" min="0.01" step="0.01" required></div>
+          <div><label for="ccData">Data da compra</label><input id="ccData" type="date" required></div>
+          <div><label for="ccParcelas">Número de parcelas</label><input id="ccParcelas" type="number" min="1" max="60" step="1" value="1" required></div>
+          <button type="submit">Salvar compra</button>
+        </div>
+      </form>
+      <p class="pequeno">Compras no próprio dia do fechamento entram na fatura seguinte. Confira as datas com seu banco.</p>
+    </div>
+    <div class="cartao">
+      <h2>Consultar fatura</h2>
+      <div class="grade">
+        <div><label for="ccConsulta">Cartão</label><select id="ccConsulta"></select></div>
+        <div><label for="ccMes">Mês do vencimento</label><input id="ccMes" type="month"></div>
+      </div>
+      <div id="ccFatura"></div>
+      <div id="ccItens"></div>
+      <h3>Gastos por categoria</h3><div id="ccGrafico"></div>
+      <p class="pequeno">Marcar a fatura como paga não cria uma saída no caixa. Registre o pagamento no caixa separadamente.</p>
+    </div>`;
+  document.querySelector('main').insertBefore(secao, $('dados'));
+  $('ccData').value = hoje(); $('ccMes').value = hoje().slice(0, 7);
+
+  function preparar() {
+    if (dados.cartoesCredito === undefined) dados.cartoesCredito = [];
+    if (dados.comprasCredito === undefined) dados.comprasCredito = [];
+    if (dados.faturasPagas === undefined) dados.faturasPagas = [];
+  }
+  preparar();
+  const antigoValidador = backupValido;
+  backupValido = function(o) {
+    if (!antigoValidador(o)) return false;
+    if (o.cartoesCredito === undefined && o.comprasCredito === undefined && o.faturasPagas === undefined) return true;
+    if (!Array.isArray(o.cartoesCredito) || !Array.isArray(o.comprasCredito) || !Array.isArray(o.faturasPagas)) return false;
+    const mesOk = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+    const ids = new Set();
+    for (const c of o.cartoesCredito) {
+      if (!c || typeof c.id !== 'string' || ids.has(c.id) || typeof c.nome !== 'string' || !Number.isSafeInteger(c.limite) || c.limite <= 0 || !Number.isInteger(c.fecha) || c.fecha < 1 || c.fecha > 28 || !Number.isInteger(c.vence) || c.vence < 1 || c.vence > 28) return false;
+      ids.add(c.id);
+    }
+    const comprasIds = new Set();
+    for (const p of o.comprasCredito) {
+      if (!p || typeof p.id !== 'string' || comprasIds.has(p.id) || !ids.has(p.cartao) || typeof p.descricao !== 'string' || typeof p.categoria !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.data) || !mesOk(p.primeiroMes) || !Number.isSafeInteger(p.valor) || !Number.isInteger(p.parcelas) || p.parcelas < 1 || p.parcelas > 60 || p.valor < p.parcelas) return false;
+      comprasIds.add(p.id);
+    }
+    return o.faturasPagas.every(f => f && ids.has(f.cartao) && mesOk(f.mes));
+  };
+  const antigoRender = renderizarTudo;
+  renderizarTudo = function() { preparar(); antigoRender(); atualizarCartoes(); };
+
+  function somaMes(mes, acrescimo) {
+    const [a, m] = mes.split('-').map(Number);
+    const n = a * 12 + m - 1 + acrescimo;
+    return `${String(Math.floor(n / 12)).padStart(4, '0')}-${String(n % 12 + 1).padStart(2, '0')}`;
+  }
+  function primeiraFatura(c, data) {
+    const dia = Number(data.slice(8, 10));
+    const fechamento = somaMes(data.slice(0, 7), dia >= c.fecha ? 1 : 0);
+    return somaMes(fechamento, c.vence <= c.fecha ? 1 : 0);
+  }
+  function paga(id, mes) { return dados.faturasPagas.some(f => f.cartao === id && f.mes === mes); }
+  function parcelas(c) {
+    return dados.comprasCredito.filter(p => p.cartao === c.id).flatMap(p => {
+      const base = Math.floor(p.valor / p.parcelas), resto = p.valor % p.parcelas;
+      return Array.from({length:p.parcelas}, (_, i) => ({compra:p, mes:somaMes(p.primeiroMes, i), numero:i + 1, valor:base + (i < resto ? 1 : 0)}));
+    });
+  }
+  function atualizarCartoes() {
+    preparar();
+    const cs = dados.cartoesCredito;
+    for (const id of ['ccEscolha', 'ccConsulta']) {
+      const el = $(id), anterior = el.value;
+      el.innerHTML = cs.length ? cs.map(c => `<option value="${escapar(c.id)}">${escapar(c.nome)}</option>`).join('') : '<option value="">Cadastre um cartão</option>';
+      if (cs.some(c => c.id === anterior)) el.value = anterior;
+    }
+    $('ccResumo').innerHTML = cs.length ? cs.map(c => {
+      const ps = parcelas(c), aberto = ps.filter(p => !paga(c.id, p.mes)).reduce((s,p) => s+p.valor,0);
+      const atual = ps.filter(p => p.mes === $('ccMes').value).reduce((s,p) => s+p.valor,0);
+      return `<div class="item"><div><strong>${escapar(c.nome)}</strong><p>Fatura do mês selecionado: ${dinheiro(atual)} · Limite estimado: ${dinheiro(c.limite-aberto)}</p><p class="pequeno">Limite total: ${dinheiro(c.limite)} · Fecha dia ${c.fecha} · Vence dia ${c.vence}</p></div></div>`;
+    }).join('') : '<p class="pequeno">Nenhum cartão cadastrado.</p>';
+    const c = cs.find(x => x.id === $('ccConsulta').value), mes = $('ccMes').value;
+    if (!c || !mes) { $('ccFatura').innerHTML = ''; $('ccItens').innerHTML = ''; $('ccGrafico').innerHTML = ''; return; }
+    const itens = parcelas(c).filter(p => p.mes === mes);
+    const total = itens.reduce((s,p) => s+p.valor,0), quitada = paga(c.id, mes);
+    const vencimento = `${mes}-${String(c.vence).padStart(2,'0')}`;
+    const dias = Math.ceil((new Date(vencimento+'T12:00:00') - new Date(hoje()+'T12:00:00')) / 86400000);
+    const aviso = !quitada && total > 0 && dias <= 7 ? (dias < 0 ? 'Fatura vencida.' : `Vencimento em ${dias} dia(s).`) : '';
+    $('ccFatura').innerHTML = `<p><strong>Total: ${dinheiro(total)}</strong> · Vencimento: ${dataBonita(vencimento)} · ${quitada ? 'Paga' : 'Não paga'}</p>${aviso ? `<p class="aviso">${aviso}</p>` : ''}${itens.length ? `<button type="button" id="ccPagamento">${quitada ? 'Desmarcar pagamento' : 'Marcar como paga'}</button>` : ''}`;
+    $('ccItens').innerHTML = itens.length ? itens.map(p => `<div class="item"><div><strong>${escapar(p.compra.descricao)}</strong><p class="pequeno">${escapar(p.compra.categoria)} · ${dataBonita(p.compra.data)} · Parcela ${p.numero}/${p.compra.parcelas}</p><strong>${dinheiro(p.valor)}</strong></div><button type="button" class="perigo" data-cc-excluir="${escapar(p.compra.id)}">Excluir compra</button></div>`).join('') : '<p class="pequeno">Nenhuma compra nesta fatura.</p>';
+    const categorias = new Map(); itens.forEach(p => categorias.set(p.compra.categoria, (categorias.get(p.compra.categoria)||0)+p.valor));
+    $('ccGrafico').innerHTML = barrasHTML(Array.from(categorias, ([nome,valor]) => ({nome,valor})).sort((a,b) => b.valor-a.valor), 'saida');
+  }
+  $('ccNovoCartao').addEventListener('submit', e => {
+    e.preventDefault(); const nome = $('ccNome').value.trim(), limite = paraCentavos($('ccLimite').value), fecha = Number($('ccFecha').value), vence = Number($('ccVence').value);
+    if (!nome || !Number.isSafeInteger(limite) || limite <= 0 || !Number.isInteger(fecha) || fecha < 1 || fecha > 28 || !Number.isInteger(vence) || vence < 1 || vence > 28) return;
+    if (alterar(() => dados.cartoesCredito.push({id:idNovo(),nome,limite,fecha,vence}))) e.target.reset();
+  });
+  $('ccNovaCompra').addEventListener('submit', e => {
+    e.preventDefault(); const c = dados.cartoesCredito.find(x => x.id === $('ccEscolha').value), descricao = $('ccDescricao').value.trim(), categoria = $('ccCategoria').value.trim(), data = $('ccData').value, valor = paraCentavos($('ccValor').value), n = Number($('ccParcelas').value);
+    if (!c || !descricao || !categoria || !data || !Number.isSafeInteger(valor) || !Number.isInteger(n) || n < 1 || n > 60 || valor < n) { alert('Confira os campos e o valor das parcelas.'); return; }
+    const primeiroMes = primeiraFatura(c,data);
+    if (Array.from({length:n}, (_,i) => somaMes(primeiroMes,i)).some(m => paga(c.id,m))) { alert('Uma das faturas já está marcada como paga. Desmarque o pagamento antes de alterar.'); return; }
+    if (alterar(() => dados.comprasCredito.push({id:idNovo(),cartao:c.id,descricao,categoria,data,valor,parcelas:n,primeiroMes}))) { $('ccDescricao').value=''; $('ccCategoria').value=''; $('ccValor').value=''; $('ccParcelas').value='1'; $('ccConsulta').value=c.id; $('ccMes').value=primeiroMes; atualizarCartoes(); }
+  });
+  $('ccConsulta').addEventListener('change', atualizarCartoes);
+  $('ccMes').addEventListener('change', atualizarCartoes);
+  $('ccFatura').addEventListener('click', e => {
+    if (e.target.id !== 'ccPagamento') return;
+    const cartao = $('ccConsulta').value, mes = $('ccMes').value;
+    if (!confirm(paga(cartao,mes) ? 'Desmarcar o pagamento desta fatura?' : 'Marcar esta fatura como paga?')) return;
+    alterar(() => { if (paga(cartao,mes)) dados.faturasPagas = dados.faturasPagas.filter(f => !(f.cartao===cartao && f.mes===mes)); else dados.faturasPagas.push({cartao,mes}); });
+  });
+  $('ccItens').addEventListener('click', e => {
+    const b = e.target.closest('[data-cc-excluir]'); if (!b) return;
+    const p = dados.comprasCredito.find(x => x.id === b.dataset.ccExcluir); if (!p) return;
+    if (Array.from({length:p.parcelas}, (_,i) => somaMes(p.primeiroMes,i)).some(m => paga(p.cartao,m))) { alert('Esta compra tem parcela em fatura paga. Desmarque o pagamento antes de excluí-la.'); return; }
+    if (confirm('Excluir esta compra e todas as suas parcelas?')) alterar(() => { dados.comprasCredito = dados.comprasCredito.filter(x => x.id !== p.id); });
+  });
+  atualizarCartoes();
+})();
+</script>
 </body>
 </html>

@@ -1,14 +1,17 @@
-const CACHE_NAME = "meu-financeiro-v10";
+const CACHE_NAME = "meu-financeiro-v11";
 const ARQUIVOS = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./logo.png"
 ];
 
 self.addEventListener("install", evento => {
   evento.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(ARQUIVOS))
+      .then(cache => Promise.all(
+        ARQUIVOS.map(arquivo => cache.add(arquivo).catch(() => null))
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -27,10 +30,13 @@ self.addEventListener("activate", evento => {
 
 self.addEventListener("fetch", evento => {
   if (evento.request.method !== "GET") return;
-
   evento.respondWith(
-    caches.match(evento.request).then(resposta => {
-      return resposta || fetch(evento.request);
-    })
+    fetch(evento.request)
+      .then(resposta => {
+        const copia = resposta.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(evento.request, copia));
+        return resposta;
+      })
+      .catch(() => caches.match(evento.request))
   );
 });

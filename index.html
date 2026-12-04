@@ -194,6 +194,54 @@
     .item p { margin: 3px 0; }
     .item button { padding: 8px 10px; font-size: 13px; }
 
+    .botoes-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .selo-pago {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #d8efe0;
+      color: #1b6b3f;
+    }
+
+    .selo-aberto {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #fbe8e9;
+      color: var(--vermelho);
+    }
+
+    .fech {
+      border-radius: 14px;
+      padding: 16px;
+      margin: 4px 0 10px;
+    }
+
+    .fech h3 { margin: 0 0 6px; }
+    .fech .grande { font-size: 26px; font-weight: 800; margin: 6px 0; }
+
+    .fech.azul {
+      background: #e3f0fb;
+      border: 2px solid #2f6fb3;
+      color: #14375f;
+    }
+
+    .fech.vermelho {
+      background: #fbe8e9;
+      border: 2px solid #a52d38;
+      color: #6e1a22;
+    }
+
     .nota-texto {
       white-space: pre-wrap;
       word-break: break-word;
@@ -392,6 +440,11 @@
           não são considerados entradas.
         </p>
       </div>
+
+      <div class="cartao">
+        <h2>Fechamento do mês</h2>
+        <div id="fechamentoMes"></div>
+      </div>
     </section>
 
     <section id="fixos">
@@ -401,7 +454,7 @@
         <form id="formFixo">
           <div class="grade">
             <div>
-              <label for="mesFixo">Mês</label>
+              <label for="mesFixo">Mês (ou mês da 1ª parcela)</label>
               <input type="month" id="mesFixo" required>
             </div>
 
@@ -412,9 +465,23 @@
             </div>
 
             <div>
-              <label for="valorFixo">Valor em reais</label>
+              <label for="valorFixo">Valor em reais (de cada parcela)</label>
               <input id="valorFixo" type="number" min="0.01"
                 step="0.01" required>
+            </div>
+
+            <div>
+              <label for="parceladoFixo">Parcelado?</label>
+              <select id="parceladoFixo">
+                <option value="nao">Não</option>
+                <option value="sim">Sim</option>
+              </select>
+            </div>
+
+            <div id="boxParcelasFixo" hidden>
+              <label for="parcelasFixo">Número de parcelas</label>
+              <input id="parcelasFixo" type="number" min="2" max="120"
+                step="1" value="2">
             </div>
 
             <button type="submit">Adicionar gasto</button>
@@ -425,6 +492,15 @@
           Os gastos são registrados para o mês escolhido. Para alterar um
           valor, exclua o registro e adicione-o novamente.
           Eles não são lançados automaticamente no caixa.
+        </p>
+        <p class="pequeno">
+          Gasto parcelado: escolha o mês da 1ª parcela e o número de parcelas.
+          Ele aparecerá em cada mês como 1x10, 2x10, 3x10 e assim por diante,
+          com aviso na última parcela.
+        </p>
+        <p class="pequeno">
+          Use o botão "Marcar como pago" para indicar o que já foi pago em
+          cada mês. Nas parcelas, a marcação vale só para o mês consultado.
         </p>
 
         <div id="resumoFixos"></div>
@@ -540,6 +616,7 @@
       caixas: {},
       lancamentos: [],
       fixos: [],
+      fixosPagos: [],
       compromissos: [],
       notas: []
     });
@@ -563,6 +640,7 @@
       }
 
       if (!Array.isArray(dados.notas)) dados.notas = [];
+      if (!Array.isArray(dados.fixosPagos)) dados.fixosPagos = [];
     } catch (erro) {
       alert(
         "Não foi possível ler os dados salvos. " +
@@ -946,41 +1024,150 @@
         .sort((a, b) => b.valor - a.valor);
 
       $("graficoCategorias").innerHTML = barrasHTML(agrupadas, "saida");
+
+      renderizarFechamento();
     }
 
     $("periodoRelatorio").addEventListener("change", renderizarRelatorios);
     $("dataRelatorio").addEventListener("change", renderizarRelatorios);
 
+    /* Gastos fixos do mês: gastos simples e parcelados */
+    function fixosDoMes(mes) {
+      const lista = [];
+      if (!mes) return lista;
+
+      const [anoMes, numMes] = mes.split("-").map(Number);
+      const indiceMes = anoMes * 12 + numMes;
+
+      dados.fixos.forEach(item => {
+        if (item.total > 1) {
+          const [a, m] = item.mes.split("-").map(Number);
+          const numero = indiceMes - (a * 12 + m) + 1;
+          if (numero >= 1 && numero <= item.total) {
+            lista.push({ item, numero, total: item.total });
+          }
+        } else if (item.mes === mes) {
+          lista.push({ item, numero: 0, total: 0 });
+        }
+      });
+
+      return lista;
+    }
+
+    function fixoPago(id, mes) {
+      return dados.fixosPagos.some(p => p.id === id && p.mes === mes);
+    }
+
     function renderizarFixos() {
       const mes = $("mesFixo").value;
-      const itens = dados.fixos.filter(item => item.mes === mes);
-      const total = itens.reduce((soma, item) => soma + item.valor, 0);
+      const registros = fixosDoMes(mes);
+      const total = registros.reduce((soma, r) => soma + r.item.valor, 0);
+      const pago = registros
+        .filter(r => fixoPago(r.item.id, mes))
+        .reduce((soma, r) => soma + r.item.valor, 0);
 
       $("resumoFixos").innerHTML = resumoHTML([
-        { nome: "Total planejado no mês", valor: total }
+        { nome: "Total planejado no mês", valor: total },
+        { nome: "Total pago", valor: pago },
+        { nome: "Falta pagar", valor: total - pago }
       ]);
 
-      $("listaFixos").innerHTML = itens.length
-        ? itens.map(item => `
+      $("listaFixos").innerHTML = registros.length
+        ? registros.map(r => {
+            const pg = fixoPago(r.item.id, mes);
+            return `
             <div class="item">
               <div>
-                <strong>${escapar(item.nome)}</strong>
-                <p>${dinheiro(item.valor)}</p>
+                <strong>${escapar(r.item.nome)}</strong>
+                ${r.total ? `<p class="pequeno">Parcela ${r.numero}x${r.total}</p>` : ""}
+                <p>${dinheiro(r.item.valor)}</p>
+                <p>${pg
+                  ? '<span class="selo-pago">Pago</span>'
+                  : '<span class="selo-aberto">Não pago</span>'}</p>
+                ${r.total && r.numero === r.total
+                  ? `<p class="aviso">Última parcela (${r.numero}x${r.total})</p>`
+                  : ""}
               </div>
-              <button type="button" class="perigo"
-                data-excluir-fixo="${escapar(item.id)}">Excluir</button>
+              <div class="botoes-item">
+                <button type="button" class="secundario"
+                  data-pago-fixo="${escapar(r.item.id)}">
+                  ${pg ? "Desmarcar pago" : "Marcar como pago"}
+                </button>
+                <button type="button" class="perigo"
+                  data-excluir-fixo="${escapar(r.item.id)}">Excluir</button>
+              </div>
             </div>
-          `).join("")
+          `;
+          }).join("")
         : '<p class="pequeno">Nenhum gasto cadastrado neste mês.</p>';
 
       $("graficoFixos").innerHTML = barrasHTML(
-        itens.map(item => ({ nome: item.nome, valor: item.valor }))
-          .sort((a, b) => b.valor - a.valor),
+        registros.map(r => ({
+          nome: r.total ? `${r.item.nome} (${r.numero}x${r.total})` : r.item.nome,
+          valor: r.item.valor
+        })).sort((a, b) => b.valor - a.valor),
         "saida"
       );
     }
 
+    function renderizarFechamento() {
+      const data = $("dataRelatorio").value;
+      if (!data) return;
+
+      const mes = data.slice(0, 7);
+      const [ano, numMes] = mes.split("-");
+      const itensMes = dados.lancamentos.filter(item => item.data.startsWith(mes));
+      const t = totais(itensMes);
+      const registros = fixosDoMes(mes);
+      const fixosTotal = registros.reduce((s, r) => s + r.item.valor, 0);
+      const fixosPagoTotal = registros
+        .filter(r => fixoPago(r.item.id, mes))
+        .reduce((s, r) => s + r.item.valor, 0);
+      const naoPagos = registros.filter(r => !fixoPago(r.item.id, mes));
+      const resultado = t.entrada - t.saida - fixosTotal;
+      const azul = resultado >= 0;
+
+      let html = `
+        <p class="pequeno">Mês de referência: ${numMes}/${ano} (muda conforme a data escolhida acima).</p>
+        <div class="fech ${azul ? "azul" : "vermelho"}">
+          <h3>${azul ? "Mês no azul" : "Mês no vermelho"}</h3>
+          <div class="grande">${dinheiro(resultado)}</div>
+          <p style="margin:0">${azul
+            ? "Se todas as contas forem pagas, o mês fecha positivo."
+            : "As entradas não cobrem as saídas e os gastos fixos do mês. Vale rever os hábitos e cortar despesas."}</p>
+        </div>
+      `;
+
+      html += resumoHTML([
+        { nome: "Entradas do caixa", valor: t.entrada },
+        { nome: "Saídas do caixa", valor: t.saida },
+        { nome: "Gastos fixos do mês", valor: fixosTotal },
+        { nome: "Fixos já pagos", valor: fixosPagoTotal },
+        { nome: "Fixos a pagar", valor: fixosTotal - fixosPagoTotal }
+      ]);
+
+      html += '<p class="pequeno">Cálculo: entradas − saídas do caixa − gastos fixos do mês (pagos ou não).</p>';
+
+      html += "<h3>Contas não pagas no mês</h3>";
+      html += naoPagos.length
+        ? naoPagos.map(r => `
+            <div class="item"><div>
+              <strong>${escapar(r.item.nome)}${r.total ? ` (${r.numero}x${r.total})` : ""}</strong>
+              <p>${dinheiro(r.item.valor)}</p>
+            </div><span class="selo-aberto">Não pago</span></div>
+          `).join("")
+        : (registros.length
+            ? '<p class="pequeno">Todas as contas do mês estão pagas.</p>'
+            : '<p class="pequeno">Nenhum gasto fixo cadastrado neste mês.</p>');
+
+      $("fechamentoMes").innerHTML = html;
+    }
+
     $("mesFixo").addEventListener("change", renderizarFixos);
+
+    $("parceladoFixo").addEventListener("change", () => {
+      $("boxParcelasFixo").hidden = $("parceladoFixo").value !== "sim";
+    });
 
     $("formFixo").addEventListener("submit", evento => {
       evento.preventDefault();
@@ -988,24 +1175,70 @@
       const mes = $("mesFixo").value;
       const nome = $("nomeFixo").value.trim();
       const valor = paraCentavos($("valorFixo").value);
+      const parcelado = $("parceladoFixo").value === "sim";
+      const totalParcelas = parcelado ? Number($("parcelasFixo").value) : 0;
 
       if (!mes || !nome || !Number.isSafeInteger(valor) || valor <= 0) return;
 
+      if (parcelado &&
+          (!Number.isInteger(totalParcelas) || totalParcelas < 2 || totalParcelas > 120)) {
+        alert("Informe um número de parcelas entre 2 e 120.");
+        return;
+      }
+
+      const registro = { id: idNovo(), mes, nome, valor };
+      if (parcelado) registro.total = totalParcelas;
+
       if (alterar(() => {
-        dados.fixos.push({ id: idNovo(), mes, nome, valor });
+        dados.fixos.push(registro);
       })) {
         $("nomeFixo").value = "";
         $("valorFixo").value = "";
+        $("parceladoFixo").value = "nao";
+        $("parcelasFixo").value = "2";
+        $("boxParcelasFixo").hidden = true;
       }
     });
 
     $("listaFixos").addEventListener("click", evento => {
+      const botaoPago = evento.target.closest("[data-pago-fixo]");
+      if (botaoPago) {
+        const id = botaoPago.dataset.pagoFixo;
+        const mes = $("mesFixo").value;
+        if (!mes) return;
+
+        alterar(() => {
+          if (fixoPago(id, mes)) {
+            dados.fixosPagos = dados.fixosPagos.filter(
+              p => !(p.id === id && p.mes === mes)
+            );
+          } else {
+            dados.fixosPagos.push({ id, mes });
+          }
+        });
+        return;
+      }
+
       const botao = evento.target.closest("[data-excluir-fixo]");
-      if (!botao || !confirm("Excluir este gasto?")) return;
+      if (!botao) return;
+
+      const registro = dados.fixos.find(
+        item => item.id === botao.dataset.excluirFixo
+      );
+      if (!registro) return;
+
+      const mensagem = registro.total > 1
+        ? "Excluir este gasto parcelado? Ele deixará de aparecer em todos os meses."
+        : "Excluir este gasto?";
+
+      if (!confirm(mensagem)) return;
 
       alterar(() => {
         dados.fixos = dados.fixos.filter(
           item => item.id !== botao.dataset.excluirFixo
+        );
+        dados.fixosPagos = dados.fixosPagos.filter(
+          p => p.id !== botao.dataset.excluirFixo
         );
       });
     });
@@ -1196,7 +1429,8 @@
         !Array.isArray(objeto.lancamentos) ||
         !Array.isArray(objeto.fixos) ||
         !Array.isArray(objeto.compromissos) ||
-        (objeto.notas !== undefined && !Array.isArray(objeto.notas))
+        (objeto.notas !== undefined && !Array.isArray(objeto.notas)) ||
+        (objeto.fixosPagos !== undefined && !Array.isArray(objeto.fixosPagos))
       ) return false;
 
       const dataValida = valor =>
@@ -1227,7 +1461,14 @@
         item && typeof item.id === "string" &&
         typeof item.mes === "string" && /^\d{4}-\d{2}$/.test(item.mes) &&
         typeof item.nome === "string" &&
-        valorValido(item.valor) && item.valor > 0
+        valorValido(item.valor) && item.valor > 0 &&
+        (item.total === undefined ||
+          (Number.isInteger(item.total) && item.total >= 2 && item.total <= 120))
+      );
+
+      const pagosValidos = (objeto.fixosPagos || []).every(item =>
+        item && typeof item.id === "string" &&
+        typeof item.mes === "string" && /^\d{4}-\d{2}$/.test(item.mes)
       );
 
       const compromissosValidos = objeto.compromissos.every(item =>
@@ -1244,7 +1485,7 @@
       );
 
       return caixasValidos && lancamentosValidos &&
-        fixosValidos && compromissosValidos && notasValidas;
+        fixosValidos && pagosValidos && compromissosValidos && notasValidas;
     }
 
     $("importar").addEventListener("click", async () => {
@@ -1264,6 +1505,7 @@
         }
 
         if (!Array.isArray(recebido.notas)) recebido.notas = [];
+        if (!Array.isArray(recebido.fixosPagos)) recebido.fixosPagos = [];
 
         if (!confirm(
           "Todos os dados atuais serão substituídos. Deseja continuar?"
@@ -1280,6 +1522,7 @@
     });
 
     function renderizarTudo() {
+      if (!Array.isArray(dados.fixosPagos)) dados.fixosPagos = [];
       renderizarCaixa();
       renderizarRelatorios();
       renderizarFixos();

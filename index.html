@@ -396,6 +396,23 @@
         </form>
 
         <div id="acoesCaixa"></div>
+
+        <form id="formCorrigirAbertura" hidden>
+          <h3>Corrigir abertura</h3>
+          <p class="pequeno">
+            Informe o valor correto da abertura deste dia. O saldo esperado
+            e a diferença do fechamento serão recalculados.
+          </p>
+          <div class="grade">
+            <div>
+              <label for="novoInicial">Saldo inicial correto em reais</label>
+              <input id="novoInicial" type="number" min="0" step="0.01" required>
+            </div>
+            <button type="submit">Salvar correção</button>
+            <button type="button" id="cancelarCorrecao" class="secundario">Cancelar</button>
+          </div>
+        </form>
+
         <p id="mensagemCaixa" class="erro" role="alert"></p>
       </div>
 
@@ -783,6 +800,7 @@
       $("mensagemCaixa").textContent = "";
 
       if (!caixa) {
+        $("formCorrigirAbertura").hidden = true;
         $("situacaoCaixa").innerHTML =
           '<p class="aviso">Este caixa ainda não foi aberto.</p>';
       } else {
@@ -804,17 +822,22 @@
             { nome: "Saldo conferido", valor: caixa.conferido },
             { nome: "Diferença", valor: caixa.conferido - esperado }
           ]);
-
-          $("acoesCaixa").innerHTML = `
-            <div class="acoes">
-              <button type="button" id="reabrirCaixa" class="secundario">
-                Reabrir para corrigir
-              </button>
-            </div>
-          `;
         }
 
         $("situacaoCaixa").innerHTML = html;
+
+        $("acoesCaixa").innerHTML = `
+          <div class="acoes">
+            ${caixa.fechado
+              ? `<button type="button" id="reabrirCaixa" class="secundario">
+                   Reabrir para corrigir
+                 </button>`
+              : ""}
+            <button type="button" id="corrigirAbertura" class="secundario">
+              Corrigir abertura
+            </button>
+          </div>
+        `;
       }
 
       $("listaLancamentos").innerHTML = itens.length
@@ -841,7 +864,10 @@
         : '<p class="pequeno">Nenhum lançamento nesta data.</p>';
     }
 
-    $("dataCaixa").addEventListener("change", renderizarCaixa);
+    $("dataCaixa").addEventListener("change", () => {
+      $("formCorrigirAbertura").hidden = true;
+      renderizarCaixa();
+    });
 
     $("formAbrir").addEventListener("submit", evento => {
       evento.preventDefault();
@@ -920,6 +946,40 @@
         caixa.fechado = false;
         delete caixa.conferido;
       });
+    });
+
+    /* Corrigir a abertura do caixa (aberto ou fechado) */
+    $("acoesCaixa").addEventListener("click", evento => {
+      if (evento.target.id !== "corrigirAbertura") return;
+
+      const caixa = dados.caixas[$("dataCaixa").value];
+      if (!caixa) return;
+
+      $("novoInicial").value = (caixa.inicial / 100).toFixed(2);
+      $("formCorrigirAbertura").hidden = false;
+      $("novoInicial").focus();
+    });
+
+    $("cancelarCorrecao").addEventListener("click", () => {
+      $("formCorrigirAbertura").hidden = true;
+    });
+
+    $("formCorrigirAbertura").addEventListener("submit", evento => {
+      evento.preventDefault();
+
+      const data = $("dataCaixa").value;
+      const caixa = dados.caixas[data];
+      const novo = paraCentavos($("novoInicial").value);
+
+      if (!caixa || !Number.isSafeInteger(novo) || novo < 0) return;
+
+      if (!confirm(
+        `Alterar a abertura de ${dinheiro(caixa.inicial)} para ${dinheiro(novo)}?`
+      )) return;
+
+      if (alterar(() => { caixa.inicial = novo; })) {
+        $("formCorrigirAbertura").hidden = true;
+      }
     });
 
     $("listaLancamentos").addEventListener("click", evento => {

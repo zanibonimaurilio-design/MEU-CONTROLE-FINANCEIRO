@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#0f766e" />
 <title>Meu Financeiro</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" href="logo.png" />
+<link rel="apple-touch-icon" href="logo.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Financeiro" />
 <style>
   :root{
     --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --soft:#f8fafc;
@@ -14,7 +19,11 @@
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
        background:#eef2f7;color:var(--ink);-webkit-text-size-adjust:100%}
-  header{background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;padding:18px 16px 14px}
+  header{background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;padding:16px}
+  header .brand{display:flex;align-items:center;gap:12px}
+  header .logo{width:48px;height:48px;border-radius:12px;object-fit:cover;
+               background:#fff;flex:0 0 auto;
+               box-shadow:0 2px 10px rgba(0,0,0,.22)}
   header h1{margin:0;font-size:1.25rem}
   header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
   nav{display:flex;gap:6px;overflow-x:auto;background:#fff;padding:8px;
@@ -104,8 +113,14 @@
 <body>
 
 <header>
-  <h1>Meu Financeiro</h1>
-  <p>Seu caixa, compromissos e gastos em um só lugar.</p>
+  <div class="brand">
+    <img src="logo.png" alt="Logo Meu Financeiro" class="logo"
+         onerror="this.style.display='none'" />
+    <div>
+      <h1>Meu Financeiro</h1>
+      <p>Seu caixa, compromissos e gastos em um só lugar.</p>
+    </div>
+  </div>
 </header>
 
 <nav id="tabs">
@@ -418,7 +433,8 @@
   }
   function normTipo(t) {
     var s = String(t || '').toLowerCase();
-    if (s === 'entrada' || s === 'e' || s === 'in' || s === 'receita' || s === 'crédito' || s === 'credito') {
+    if (s === 'entrada' || s === 'e' || s === 'in' || s === 'receita' ||
+        s === 'crédito' || s === 'credito') {
       return 'entrada';
     }
     return 'saida';
@@ -1181,8 +1197,12 @@
     var offset = primeiro.getDay();
 
     var comComp = {}, comAnot = {};
-    S.compromissos.forEach(function (c) { if (String(c.data).slice(0, 7) === mes) comComp[c.data] = true; });
-    S.notas.forEach(function (a) { if (String(a.data).slice(0, 7) === mes) comAnot[a.data] = true; });
+    S.compromissos.forEach(function (c) {
+      if (String(c.data).slice(0, 7) === mes) comComp[c.data] = true;
+    });
+    S.notas.forEach(function (a) {
+      if (String(a.data).slice(0, 7) === mes) comAnot[a.data] = true;
+    });
 
     var html = '';
     ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(function (d) {
@@ -1198,10 +1218,11 @@
     }
     el('calGrid').innerHTML = html;
 
-    var comps = S.compromissos.filter(function (c) { return String(c.data).slice(0, 7) === mes; })
-      .sort(function (a, b) {
-        return (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''));
-      });
+    var comps = S.compromissos.filter(function (c) {
+      return String(c.data).slice(0, 7) === mes;
+    }).sort(function (a, b) {
+      return (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''));
+    });
     if (!comps.length) {
       el('cpList').innerHTML = '<p class="empty">Nenhum compromisso neste mês.</p>';
     } else {
@@ -1216,8 +1237,9 @@
       el('cpList').innerHTML = h + '</tbody></table>';
     }
 
-    var anots = S.notas.filter(function (a) { return String(a.data).slice(0, 7) === mes; })
-      .sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
+    var anots = S.notas.filter(function (a) {
+      return String(a.data).slice(0, 7) === mes;
+    }).sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
     if (!anots.length) {
       el('anList').innerHTML = '<p class="empty">Nenhuma anotação neste mês.</p>';
     } else {
@@ -1890,6 +1912,12 @@
     document.addEventListener('change', onChange);
 
     renderAll();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('service-worker.js').catch(function () {});
+      });
+    }
   }
 
   if (document.readyState === 'loading') {

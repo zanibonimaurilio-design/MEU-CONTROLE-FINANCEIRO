@@ -1563,7 +1563,13 @@
         S.fixos.push({ id: uid(), mes: mes, descricao: desc, valor: valor,
           parcelado: parc, parcelas: parc ? n : 1, ajustes: {}, historico: [],
           criadoEm: new Date().toISOString() });
+        el('gfDesc').value = '';
+        el('gfValor').value = '';
+        el('gfParc').value = 'nao';
+        el('gfN').value = '2';
+        el('gfN').disabled = true;
         save(); renderAll(); toast('Gasto adicionado');
+        el('gfDesc').focus();
         break;
 
       case 'g-pago':
@@ -1682,6 +1688,7 @@
         el('ccDesc').value = '';
         el('ccValor').value = '';
         el('ccN').value = '1';
+        el('ccCat').value = '';
         save(); renderAll(); toast('Compra adicionada');
         break;
 

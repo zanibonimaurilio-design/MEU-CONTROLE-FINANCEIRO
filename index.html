@@ -112,6 +112,9 @@
   <button data-tab="caixa" class="active">Caixa</button>
   <button data-tab="relatorios">Relatórios</button>
   <button data-tab="gastos">Gastos fixos</button>
+  <button data-tab="cartoes">Cartões</button>
+  <button data-tab="cofrinhos">Cofrinhos</button>
+  <button data-tab="emergencia">Emergência</button>
   <button data-tab="calendario">Calendário</button>
   <button data-tab="backup">Backup</button>
 </nav>
@@ -173,6 +176,110 @@
     <div id="gfPanel"></div>
   </section>
 
+  <section id="view-cartoes" class="view">
+    <div class="card">
+      <h2>Cartões de crédito</h2>
+      <label for="ctNome">Nome do cartão</label>
+      <input id="ctNome" placeholder="Ex.: Visa Nubank" />
+      <div class="row">
+        <div>
+          <label for="ctLimite">Limite em reais</label>
+          <input id="ctLimite" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <label for="ctFech">Dia de fechamento</label>
+          <input type="number" id="ctFech" min="1" max="31" value="1" />
+        </div>
+        <div>
+          <label for="ctVenc">Dia de vencimento</label>
+          <input type="number" id="ctVenc" min="1" max="31" value="10" />
+        </div>
+      </div>
+      <button class="btn" data-act="ct-add" style="margin-top:12px">Adicionar cartão</button>
+    </div>
+    <div class="card">
+      <h3>Nova compra no crédito</h3>
+      <label for="ccCartao">Cartão</label>
+      <select id="ccCartao"></select>
+      <label for="ccDesc">Descrição</label>
+      <input id="ccDesc" placeholder="Ex.: Geladeira" />
+      <div class="row">
+        <div>
+          <label for="ccValor">Valor da parcela</label>
+          <input id="ccValor" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <label for="ccData">Data da compra</label>
+          <input type="date" id="ccData" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="ccN">Parcelas</label>
+          <input type="number" id="ccN" min="1" max="60" value="1" />
+        </div>
+        <div>
+          <label for="ccCat">Categoria</label>
+          <input id="ccCat" placeholder="Ex.: Mercado" />
+        </div>
+      </div>
+      <button class="btn" data-act="cc-add" style="margin-top:12px">Adicionar compra</button>
+      <p class="hint">A parcela 1 entra na fatura do mês da compra. As seguintes aparecem
+        nos meses seguintes, até a última parcela.</p>
+    </div>
+    <div class="card">
+      <h3>Fatura do mês</h3>
+      <label for="ctMes">Mês</label>
+      <input type="month" id="ctMes" />
+    </div>
+    <div id="ctPanel"></div>
+  </section>
+
+  <section id="view-cofrinhos" class="view">
+    <div class="card">
+      <h2>Cofrinhos</h2>
+      <label for="cfNome">Nome do cofrinho</label>
+      <input id="cfNome" placeholder="Ex.: Viagem" />
+      <label for="cfMeta">Meta em reais</label>
+      <input id="cfMeta" inputmode="decimal" placeholder="0,00" />
+      <button class="btn" data-act="cf-add" style="margin-top:12px">Criar cofrinho</button>
+      <p class="hint">Depósitos e retiradas ficam registrados no cofrinho e não passam
+        pelo caixa automaticamente.</p>
+    </div>
+    <div id="cfPanel"></div>
+  </section>
+
+  <section id="view-emergencia" class="view">
+    <div class="card">
+      <h2>Reserva de emergência</h2>
+      <label for="emMeta">Meta da reserva em reais</label>
+      <input id="emMeta" inputmode="decimal" placeholder="0,00" />
+      <button class="btn" data-act="em-meta" style="margin-top:12px">Salvar meta</button>
+    </div>
+    <div class="card">
+      <h3>Novo movimento</h3>
+      <label for="emTipo">Tipo</label>
+      <select id="emTipo">
+        <option value="deposito">Depósito</option>
+        <option value="retirada">Retirada</option>
+      </select>
+      <div class="row">
+        <div>
+          <label for="emValor">Valor em reais</label>
+          <input id="emValor" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <label for="emData">Data</label>
+          <input type="date" id="emData" />
+        </div>
+      </div>
+      <label for="emObs">Observação</label>
+      <input id="emObs" />
+      <button class="btn" data-act="em-add" style="margin-top:12px">Adicionar</button>
+    </div>
+    <div id="emPanel"></div>
+  </section>
+
   <section id="view-calendario" class="view">
     <div class="card">
       <h2>Calendário e agenda</h2>
@@ -218,8 +325,13 @@
       <button class="btn" data-act="bk-export" style="margin-top:12px">Exportar backup</button>
     </div>
     <div class="card">
+      <h3>Resumo dos dados</h3>
+      <div id="bkPanel"></div>
+    </div>
+    <div class="card">
       <h3>Restaurar backup</h3>
-      <p class="hint">A restauração substitui todos os dados atuais deste aplicativo.</p>
+      <p class="hint">A restauração substitui todos os dados atuais deste aplicativo.
+        Backups da versão anterior são aceitos.</p>
       <label for="bkFile">Escolha um backup JSON</label>
       <input type="file" id="bkFile" accept="application/json,.json" />
       <button class="btn danger" data-act="bk-restore" style="margin-top:12px">Restaurar backup</button>
@@ -246,27 +358,11 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-
-  /* ---------- persistência ---------- */
-  function loadState() {
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var d = JSON.parse(raw);
-        return {
-          caixas: d.caixas || {},
-          gastos: Array.isArray(d.gastos) ? d.gastos : [],
-          pagamentos: d.pagamentos || {},
-          compromissos: Array.isArray(d.compromissos) ? d.compromissos : [],
-          anotacoes: Array.isArray(d.anotacoes) ? d.anotacoes : []
-        };
-      }
-    } catch (e) { console.warn('Falha ao ler dados locais', e); }
-    return { caixas: {}, gastos: [], pagamentos: {}, compromissos: [], anotacoes: [] };
-  }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) { toast('Não foi possível salvar neste navegador'); }
+  function pick(o, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      if (o && o[keys[i]] != null && o[keys[i]] !== '') return o[keys[i]];
+    }
+    return null;
   }
 
   /* ---------- números e datas ---------- */
@@ -289,50 +385,216 @@
   function todayISO() { return isoOf(new Date()); }
   function fmtDate(iso) {
     if (!iso) return '';
-    var p = iso.split('-');
+    var p = String(iso).slice(0, 10).split('-');
+    if (p.length < 3) return String(iso);
     return p[2] + '/' + p[1] + '/' + p[0];
   }
   var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   function fmtMes(mes) {
     if (!mes) return '';
-    var p = mes.split('-');
+    var p = String(mes).split('-');
     return MESES[Number(p[1]) - 1] + '/' + p[0];
   }
   function mesKey(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   }
-  function ym(s) { var p = s.split('-'); return Number(p[0]) * 12 + (Number(p[1]) - 1); }
+  function ym(s) { var p = String(s).split('-'); return Number(p[0]) * 12 + (Number(p[1]) - 1); }
   function monthsDiff(a, b) { return ym(b) - ym(a); }
   function addMonths(s, n) {
     var t = ym(s) + n;
     return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0');
   }
 
+  /* ---------- modelo ---------- */
+  function blank() {
+    return {
+      versao: 2,
+      caixas: {}, lancamentos: [], fixos: [], fixosPagos: [],
+      compromissos: [], notas: [],
+      cartoesCredito: [], comprasCredito: [], faturasPagas: [],
+      cofrinhos: [], movCofrinho: [], emergencias: [],
+      emergenciaMeta: 0
+    };
+  }
+  function normTipo(t) {
+    var s = String(t || '').toLowerCase();
+    if (s === 'entrada' || s === 'e' || s === 'in' || s === 'receita' || s === 'crédito' || s === 'credito') {
+      return 'entrada';
+    }
+    return 'saida';
+  }
+  function normLanc(l, dataFb) {
+    return {
+      id: l.id || uid(),
+      data: String(l.data || l.dia || dataFb || todayISO()).slice(0, 10),
+      tipo: normTipo(l.tipo),
+      descricao: l.descricao || l.desc || l.nome || 'Lançamento',
+      categoria: l.categoria || l.cat || 'Sem categoria',
+      valor: num(l.valor),
+      origem: l.origem || null
+    };
+  }
+  function normalize(d) {
+    var s = blank();
+    if (!d || typeof d !== 'object') return s;
+
+    var cx = d.caixas || {};
+    Object.keys(cx).forEach(function (k) {
+      var v = cx[k] || {};
+      s.caixas[k] = {
+        data: k,
+        saldoInicial: num(pick(v, ['saldoInicial', 'saldo_inicial', 'abertura', 'inicial', 'saldoAbertura'])),
+        fechado: !!(v.fechado || v.status === 'fechado'),
+        saldoConferido: v.saldoConferido != null ? num(v.saldoConferido)
+          : (v.conferido != null ? num(v.conferido) : null),
+        diferenca: v.diferenca != null ? num(v.diferenca) : null
+      };
+      if (Array.isArray(v.lancamentos)) {
+        v.lancamentos.forEach(function (l) { s.lancamentos.push(normLanc(l, k)); });
+      }
+    });
+
+    (d.lancamentos || []).forEach(function (l) {
+      s.lancamentos.push(normLanc(l, l.data || l.dia));
+    });
+
+    (d.fixos || []).forEach(function (f) {
+      var n = Number(f.parcelas || f.nParcelas || 1) || 1;
+      s.fixos.push({
+        id: f.id || uid(),
+        mes: String(f.mes || f.mesRef || mesKey(new Date())).slice(0, 7),
+        descricao: f.descricao || f.nome || f.desc || 'Despesa',
+        valor: num(f.valor),
+        parcelado: !!(f.parcelado || n > 1),
+        parcelas: n,
+        ajustes: f.ajustes || {},
+        historico: Array.isArray(f.historico) ? f.historico : [],
+        criadoEm: f.criadoEm || new Date().toISOString()
+      });
+    });
+
+    (d.fixosPagos || []).forEach(function (p) {
+      if (typeof p === 'string') s.fixosPagos.push(p);
+      else if (p && p.id) s.fixosPagos.push(p.id + '|' + (p.mes || ''));
+    });
+
+    (d.compromissos || []).forEach(function (c) {
+      s.compromissos.push({
+        id: c.id || uid(),
+        data: String(c.data || todayISO()).slice(0, 10),
+        hora: c.hora || c.horario || '',
+        titulo: c.titulo || c.descricao || c.texto || 'Compromisso'
+      });
+    });
+
+    (d.notas || d.anotacoes || []).forEach(function (a) {
+      s.notas.push({
+        id: a.id || uid(),
+        data: String(a.data || todayISO()).slice(0, 10),
+        texto: a.texto || a.anotacao || a.descricao || ''
+      });
+    });
+
+    (d.cartoesCredito || []).forEach(function (c) {
+      s.cartoesCredito.push({
+        id: c.id || uid(),
+        nome: c.nome || c.descricao || 'Cartão',
+        limite: num(pick(c, ['limite', 'valorLimite', 'limiteTotal'])),
+        fechamento: Number(pick(c, ['fechamento', 'diaFechamento', 'fecha']) || 1) || 1,
+        vencimento: Number(pick(c, ['vencimento', 'diaVencimento', 'vence']) || 10) || 10
+      });
+    });
+
+    (d.comprasCredito || []).forEach(function (c) {
+      s.comprasCredito.push({
+        id: c.id || uid(),
+        cartaoId: c.cartaoId || c.cartao || c.idCartao || '',
+        descricao: c.descricao || c.nome || 'Compra',
+        valor: num(c.valor),
+        data: String(c.data || todayISO()).slice(0, 10),
+        parcelas: Number(c.parcelas || c.nParcelas || 1) || 1,
+        categoria: c.categoria || 'Sem categoria'
+      });
+    });
+
+    (d.faturasPagas || []).forEach(function (p) {
+      if (typeof p === 'string') s.faturasPagas.push(p);
+      else if (p && (p.cartaoId || p.cartao)) {
+        s.faturasPagas.push((p.cartaoId || p.cartao) + '|' + (p.mes || ''));
+      }
+    });
+
+    (d.cofrinhos || []).forEach(function (c) {
+      s.cofrinhos.push({
+        id: c.id || uid(),
+        nome: c.nome || c.descricao || 'Cofrinho',
+        meta: num(pick(c, ['meta', 'objetivo', 'valorMeta']))
+      });
+    });
+
+    (d.movCofrinho || []).forEach(function (m) {
+      var t = String(m.tipo || '').toLowerCase();
+      s.movCofrinho.push({
+        id: m.id || uid(),
+        cofrinhoId: m.cofrinhoId || m.cofrinho || m.idCofrinho || '',
+        tipo: t.indexOf('ret') === 0 || t === 'saida' || t === 'saída' ? 'retirada' : 'deposito',
+        valor: num(m.valor),
+        data: String(m.data || todayISO()).slice(0, 10),
+        obs: m.obs || m.observacao || ''
+      });
+    });
+
+    (d.emergencias || []).forEach(function (m) {
+      var t = String(m.tipo || '').toLowerCase();
+      s.emergencias.push({
+        id: m.id || uid(),
+        tipo: t.indexOf('ret') === 0 || t === 'saida' || t === 'saída' ? 'retirada' : 'deposito',
+        valor: num(m.valor),
+        data: String(m.data || todayISO()).slice(0, 10),
+        obs: m.obs || m.observacao || ''
+      });
+    });
+
+    if (d.emergenciaMeta != null) s.emergenciaMeta = num(d.emergenciaMeta);
+    return s;
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return normalize(JSON.parse(raw));
+    } catch (e) { console.warn('Falha ao ler dados locais', e); }
+    return blank();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); }
+    catch (e) { toast('Não foi possível salvar neste navegador'); }
+  }
+
   /* ---------- caixa ---------- */
   function getCaixa(data) { return S.caixas[data] || null; }
   function ensureCaixa(data) {
     if (!S.caixas[data]) {
-      S.caixas[data] = { data: data, saldoInicial: 0, lancamentos: [],
-        fechado: false, saldoConferido: null, diferenca: null };
+      S.caixas[data] = { data: data, saldoInicial: 0, fechado: false,
+        saldoConferido: null, diferenca: null };
     }
     return S.caixas[data];
   }
-  function totais(c) {
+  function totaisDia(c) {
     var ent = 0, sai = 0;
-    (c.lancamentos || []).forEach(function (l) {
+    S.lancamentos.forEach(function (l) {
+      if (l.data !== c.data) return;
       if (l.tipo === 'entrada') ent += l.valor; else sai += l.valor;
     });
     return { ent: ent, sai: sai, esperado: (c.saldoInicial || 0) + ent - sai };
   }
   function recalcFechamento(c) {
-    if (c.fechado) c.diferenca = (c.saldoConferido || 0) - totais(c).esperado;
+    if (c && c.fechado) c.diferenca = (c.saldoConferido || 0) - totaisDia(c).esperado;
   }
 
-  /* ---------- gastos ---------- */
+  /* ---------- gastos fixos ---------- */
   function parcelaInfo(g, mes) {
-    if (!g.parcelado) {
-      return { aplica: g.mes === mes, indice: 1, total: 1 };
-    }
+    if (!g.parcelado) return { aplica: g.mes === mes, indice: 1, total: 1 };
     var d = monthsDiff(g.mes, mes);
     if (d < 0 || d >= g.parcelas) return { aplica: false, indice: 0, total: g.parcelas };
     return { aplica: true, indice: d + 1, total: g.parcelas };
@@ -350,21 +612,86 @@
     return g.descricao;
   }
   function keyPag(id, mes) { return id + '|' + mes; }
-  function estaPago(id, mes) { return !!S.pagamentos[keyPag(id, mes)]; }
-  function lancamentoVinculado(id, mes) {
+  function estaPago(id, mes) { return S.fixosPagos.indexOf(keyPag(id, mes)) > -1; }
+  function gastosDoMes(mes) {
+    return S.fixos.filter(function (g) { return parcelaInfo(g, mes).aplica; });
+  }
+  function findGasto(id) {
+    var r = null;
+    S.fixos.forEach(function (x) { if (x.id === id) r = x; });
+    return r;
+  }
+  function lancamentoVinculado(gastoId, mes) {
     var achado = null;
-    Object.keys(S.caixas).forEach(function (k) {
-      var c = S.caixas[k];
-      (c.lancamentos || []).forEach(function (l) {
-        if (!achado && l.origem && l.origem.gastoId === id && l.origem.mes === mes) {
-          achado = { data: c.data, lancamento: l };
-        }
-      });
+    S.lancamentos.forEach(function (l) {
+      if (!achado && l.origem && l.origem.gastoId === gastoId && l.origem.mes === mes) {
+        achado = l;
+      }
     });
     return achado;
   }
-  function gastosDoMes(mes) {
-    return S.gastos.filter(function (g) { return parcelaInfo(g, mes).aplica; });
+
+  /* ---------- cartões ---------- */
+  function findCartao(id) {
+    var r = null;
+    S.cartoesCredito.forEach(function (x) { if (x.id === id) r = x; });
+    return r;
+  }
+  function compraInfo(c, mes) {
+    var n = Number(c.parcelas || 1) || 1;
+    var d = monthsDiff(String(c.data || '').slice(0, 7), mes);
+    if (d < 0 || d >= n) return { aplica: false, indice: 0, total: n };
+    return { aplica: true, indice: d + 1, total: n };
+  }
+  function totalFatura(cartaoId, mes) {
+    var t = 0;
+    S.comprasCredito.forEach(function (c) {
+      if (c.cartaoId !== cartaoId) return;
+      if (compraInfo(c, mes).aplica) t += c.valor;
+    });
+    return t;
+  }
+  function comprometidoCartao(cartaoId, mes) {
+    var t = 0;
+    S.comprasCredito.forEach(function (c) {
+      if (c.cartaoId !== cartaoId) return;
+      var n = Number(c.parcelas || 1) || 1;
+      var ini = Math.max(0, monthsDiff(String(c.data || '').slice(0, 7), mes));
+      for (var i = ini; i < n; i++) t += c.valor;
+    });
+    return t;
+  }
+  function faturaPaga(cartaoId, mes) { return S.faturasPagas.indexOf(cartaoId + '|' + mes) > -1; }
+  function lancamentoCartao(cartaoId, mes) {
+    var achado = null;
+    S.lancamentos.forEach(function (l) {
+      if (!achado && l.origem && l.origem.cartaoId === cartaoId && l.origem.mes === mes) {
+        achado = l;
+      }
+    });
+    return achado;
+  }
+
+  /* ---------- cofrinhos e emergência ---------- */
+  function findCofrinho(id) {
+    var r = null;
+    S.cofrinhos.forEach(function (x) { if (x.id === id) r = x; });
+    return r;
+  }
+  function saldoCofrinho(id) {
+    var s = 0;
+    S.movCofrinho.forEach(function (m) {
+      if (m.cofrinhoId !== id) return;
+      s += (m.tipo === 'retirada' ? -m.valor : m.valor);
+    });
+    return s;
+  }
+  function saldoEmergencia() {
+    var s = 0;
+    S.emergencias.forEach(function (m) {
+      s += (m.tipo === 'retirada' ? -m.valor : m.valor);
+    });
+    return s;
   }
 
   /* ---------- toast e modal ---------- */
@@ -402,7 +729,7 @@
       return;
     }
 
-    var t = totais(c);
+    var t = totaisDia(c);
 
     html += '<div class="card"><h3>Resumo do dia</h3>' +
       '<div class="stats">' +
@@ -418,20 +745,23 @@
     if (c.fechado) {
       var dif = c.diferenca || 0;
       var cls = Math.abs(dif) < 0.005 ? 'ok' : 'warn';
-      var txt = Math.abs(dif) < 0.005 ? 'Sem diferença' : (dif > 0 ? 'Sobra de ' : 'Falta de ') + brl(Math.abs(dif));
+      var txt = Math.abs(dif) < 0.005 ? 'Sem diferença'
+        : (dif > 0 ? 'Sobra de ' : 'Falta de ') + brl(Math.abs(dif));
       html += '<div class="stats two">' +
         '<div class="stat"><span>Saldo conferido</span><strong>' + brl(c.saldoConferido) + '</strong></div>' +
-        '<div class="stat"><span>Diferença</span><strong><span class="badge ' + cls + '">' + txt + '</span></strong></div>' +
-        '</div>';
+        '<div class="stat"><span>Diferença</span><strong><span class="badge ' + cls + '">' +
+        txt + '</span></strong></div></div>';
     }
     html += '</div>';
 
     html += '<div class="card"><h3>Nova entrada ou saída</h3>' +
       '<label for="cxTipo">Tipo</label>' +
-      '<select id="cxTipo"><option value="entrada">Entrada</option><option value="saida">Saída</option></select>' +
+      '<select id="cxTipo"><option value="entrada">Entrada</option>' +
+      '<option value="saida">Saída</option></select>' +
       '<label for="cxDesc">Descrição</label><input id="cxDesc" />' +
       '<label for="cxCat">Categoria</label><input id="cxCat" placeholder="Ex.: Vendas, Aluguel" />' +
-      '<label for="cxValor">Valor em reais</label><input id="cxValor" inputmode="decimal" placeholder="0,00" />' +
+      '<label for="cxValor">Valor em reais</label>' +
+      '<input id="cxValor" inputmode="decimal" placeholder="0,00" />' +
       '<button class="btn" data-act="cx-add" style="margin-top:12px">Adicionar</button></div>';
 
     html += '<div class="card"><h3>Fechar caixa</h3>' +
@@ -447,23 +777,28 @@
       '<p class="hint">Informe o valor correto da abertura deste dia. O saldo esperado ' +
       'e a diferença do fechamento serão recalculados.</p>' +
       '<label for="cxCorr">Saldo inicial correto em reais</label>' +
-      '<input id="cxCorr" inputmode="decimal" value="' + String(c.saldoInicial).replace('.', ',') + '" />' +
+      '<input id="cxCorr" inputmode="decimal" value="' +
+      String(c.saldoInicial).replace('.', ',') + '" />' +
       '<button class="btn ghost" data-act="cx-corrigir" style="margin-top:12px">Salvar correção</button></div>';
 
+    var doDia = S.lancamentos.filter(function (l) { return l.data === data; });
     html += '<div class="card"><h3>Lançamentos do dia</h3>';
-    if (!c.lancamentos.length) {
+    if (!doDia.length) {
       html += '<p class="empty">Nenhum lançamento neste dia.</p>';
     } else {
       html += '<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Categoria</th>' +
         '<th>Valor</th><th></th></tr></thead><tbody>';
-      c.lancamentos.forEach(function (l) {
-        var vinc = l.origem ? ' <span class="badge link">gasto fixo</span>' : '';
-        html += '<tr><td>' + (l.tipo === 'entrada' ? '<span class="badge ok">Entrada</span>' :
-          '<span class="badge last">Saída</span>') + '</td>' +
+      doDia.forEach(function (l) {
+        var vinc = l.origem ? ' <span class="badge link">' +
+          (l.origem.cartaoId ? 'fatura' : 'gasto fixo') + '</span>' : '';
+        html += '<tr><td>' + (l.tipo === 'entrada'
+          ? '<span class="badge ok">Entrada</span>'
+          : '<span class="badge last">Saída</span>') + '</td>' +
           '<td>' + esc(l.descricao) + vinc + '</td>' +
           '<td>' + esc(l.categoria || '—') + '</td>' +
           '<td class="' + (l.tipo === 'entrada' ? 'in' : 'out') + '">' + brl(l.valor) + '</td>' +
-          '<td><button class="btn danger small" data-act="cx-del" data-id="' + l.id + '">Excluir</button></td></tr>';
+          '<td><button class="btn danger small" data-act="cx-del" data-id="' + l.id +
+          '">Excluir</button></td></tr>';
       });
       html += '</tbody></table>';
     }
@@ -492,27 +827,14 @@
     }
     return { ini: y + '-01-01', fim: y + '-12-31', label: String(y) };
   }
-  function lancamentosNoPeriodo(ini, fim) {
-    var out = [];
-    Object.keys(S.caixas).forEach(function (k) {
-      var c = S.caixas[k];
-      if (c.data >= ini && c.data <= fim) {
-        (c.lancamentos || []).forEach(function (l) {
-          out.push({ tipo: l.tipo, valor: l.valor, categoria: l.categoria || 'Sem categoria',
-            descricao: l.descricao, data: c.data });
-        });
-      }
-    });
-    return out.sort(function (a, b) { return a.data.localeCompare(b.data); });
-  }
   function renderRelatorios() {
     var periodo = el('rpPeriodo').value;
     var ref = el('rpData').value || todayISO();
     var r = periodoRange(periodo, ref);
-    var ls = lancamentosNoPeriodo(r.ini, r.fim);
 
     var ent = 0, sai = 0, cats = {};
-    ls.forEach(function (l) {
+    S.lancamentos.forEach(function (l) {
+      if (l.data < r.ini || l.data > r.fim) return;
       if (l.tipo === 'entrada') ent += l.valor;
       else {
         sai += l.valor;
@@ -568,13 +890,24 @@
         var c = S.caixas[k];
         var dif = c.diferenca || 0;
         var cls = Math.abs(dif) < 0.005 ? 'ok' : 'warn';
-        html += '<tr><td>' + fmtDate(k) + '</td><td>' + brl(totais(c).esperado) + '</td>' +
+        html += '<tr><td>' + fmtDate(k) + '</td><td>' + brl(totaisDia(c).esperado) + '</td>' +
           '<td>' + brl(c.saldoConferido) + '</td>' +
           '<td><span class="badge ' + cls + '">' + brl(dif) + '</span></td></tr>';
       });
       html += '</tbody></table>';
     }
     html += '</div>';
+
+    if (S.cartoesCredito.length) {
+      var fat = 0;
+      S.cartoesCredito.forEach(function (c) { fat += totalFatura(c.id, mesRef); });
+      html += '<div class="card"><h3>Cartões — faturas de ' + fmtMes(mesRef) + '</h3>' +
+        '<div class="stats two">' +
+        '<div class="stat"><span>Total das faturas</span><strong class="out">' + brl(fat) + '</strong></div>' +
+        '<div class="stat"><span>Cartões</span><strong>' + S.cartoesCredito.length + '</strong></div>' +
+        '</div><p class="hint">As faturas não entram no caixa automaticamente. Ao marcar ' +
+        'uma fatura como paga, você pode lançar a saída no caixa.</p></div>';
+    }
 
     el('rpPanel').innerHTML = html;
   }
@@ -656,6 +989,188 @@
     el('gfPanel').innerHTML = html;
   }
 
+  /* ---------- render: cartões ---------- */
+  function fillCartaoSelect() {
+    var sel = el('ccCartao');
+    if (!sel) return;
+    var atual = sel.value;
+    var opts = '';
+    S.cartoesCredito.forEach(function (c) {
+      opts += '<option value="' + c.id + '">' + esc(c.nome) + '</option>';
+    });
+    if (!S.cartoesCredito.length) opts = '<option value="">Cadastre um cartão primeiro</option>';
+    sel.innerHTML = opts;
+    if (atual) sel.value = atual;
+  }
+  function renderCartoes() {
+    var mes = el('ctMes').value || mesKey(new Date());
+    var html = '';
+
+    if (!S.cartoesCredito.length) {
+      html = '<div class="card"><p class="empty">Nenhum cartão cadastrado.</p></div>';
+      el('ctPanel').innerHTML = html;
+      fillCartaoSelect();
+      return;
+    }
+
+    var totalMes = 0;
+    S.cartoesCredito.forEach(function (c) { totalMes += totalFatura(c.id, mes); });
+
+    html += '<div class="card"><h3>Resumo de ' + fmtMes(mes) + '</h3>' +
+      '<div class="stats two">' +
+      '<div class="stat"><span>Faturas do mês</span><strong class="out">' + brl(totalMes) + '</strong></div>' +
+      '<div class="stat"><span>Cartões</span><strong>' + S.cartoesCredito.length + '</strong></div>' +
+      '</div></div>';
+
+    S.cartoesCredito.forEach(function (c) {
+      var tot = totalFatura(c.id, mes);
+      var pago = faturaPaga(c.id, mes);
+      var comp = comprometidoCartao(c.id, mes);
+      var disp = (c.limite || 0) - comp;
+      var vinc = lancamentoCartao(c.id, mes);
+      var compras = S.comprasCredito.filter(function (x) {
+        return x.cartaoId === c.id && compraInfo(x, mes).aplica;
+      });
+
+      html += '<div class="card"><h3>' + esc(c.nome) + '</h3>' +
+        '<div class="stats">' +
+        '<div class="stat"><span>Fatura ' + fmtMes(mes) + '</span><strong>' + brl(tot) + '</strong></div>' +
+        '<div class="stat"><span>Comprometido</span><strong>' + brl(comp) + '</strong></div>' +
+        '<div class="stat"><span>Disponível</span><strong class="' + (disp >= 0 ? 'in' : 'out') +
+        '">' + brl(disp) + '</strong></div></div>' +
+        '<p class="hint">Limite ' + brl(c.limite || 0) + ' · fecha dia ' + (c.fechamento || '—') +
+        ' · vence dia ' + (c.vencimento || '—') + '</p>' +
+        '<div style="margin-top:6px">' +
+        (pago ? '<span class="badge ok">fatura paga</span>'
+              : '<span class="badge warn">fatura em aberto</span>') +
+        (vinc ? ' <span class="badge link">no caixa ' + fmtDate(vinc.data) + '</span>' : '') +
+        '</div>' +
+        '<div class="row" style="margin-top:10px">' +
+        '<button class="btn small ' + (pago ? 'ghost' : '') + '" data-act="ct-pagar" data-id="' +
+        c.id + '" data-mes="' + mes + '">' +
+        (pago ? 'Desmarcar fatura' : 'Marcar fatura como paga') + '</button>' +
+        '<button class="btn small danger" data-act="ct-del" data-id="' + c.id +
+        '">Excluir cartão</button></div>';
+
+      if (compras.length) {
+        html += '<table style="margin-top:10px"><thead><tr><th>Compra</th><th>Parcela</th>' +
+          '<th>Valor</th><th></th></tr></thead><tbody>';
+        compras.forEach(function (x) {
+          var inf = compraInfo(x, mes);
+          html += '<tr><td>' + esc(x.descricao) + '</td><td>' + inf.indice + 'x' + inf.total +
+            '</td><td>' + brl(x.valor) + '</td>' +
+            '<td><button class="btn danger small" data-act="cc-del" data-id="' + x.id +
+            '">Excluir</button></td></tr>';
+        });
+        html += '</tbody></table>';
+      } else {
+        html += '<p class="empty">Nenhuma compra nesta fatura.</p>';
+      }
+      html += '</div>';
+    });
+
+    el('ctPanel').innerHTML = html;
+    fillCartaoSelect();
+  }
+
+  /* ---------- render: cofrinhos ---------- */
+  function renderCofrinhos() {
+    var html = '';
+    if (!S.cofrinhos.length) {
+      html = '<div class="card"><p class="empty">Nenhum cofrinho criado.</p></div>';
+      el('cfPanel').innerHTML = html;
+      return;
+    }
+
+    var totalGeral = 0;
+    S.cofrinhos.forEach(function (c) { totalGeral += saldoCofrinho(c.id); });
+
+    html += '<div class="card"><h3>Total guardado</h3><div class="stats two">' +
+      '<div class="stat"><span>Saldo total</span><strong class="in">' + brl(totalGeral) + '</strong></div>' +
+      '<div class="stat"><span>Cofrinhos</span><strong>' + S.cofrinhos.length + '</strong></div>' +
+      '</div></div>';
+
+    S.cofrinhos.forEach(function (c) {
+      var saldo = saldoCofrinho(c.id);
+      var meta = c.meta || 0;
+      var pct = meta > 0 ? Math.min(100, saldo / meta * 100) : 0;
+      var movs = S.movCofrinho.filter(function (m) { return m.cofrinhoId === c.id; })
+        .slice().sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); });
+
+      html += '<div class="card"><h3>' + esc(c.nome) + '</h3>' +
+        '<div class="stats two">' +
+        '<div class="stat"><span>Guardado</span><strong class="in">' + brl(saldo) + '</strong></div>' +
+        '<div class="stat"><span>Meta</span><strong>' + brl(meta) + '</strong></div></div>' +
+        '<div class="bar" style="margin-top:8px"><span>Progresso</span><span>' +
+        pct.toFixed(0) + '%</span><div class="track"><div class="fill" style="width:' +
+        pct + '%"></div></div></div>' +
+        '<div class="row" style="margin-top:10px">' +
+        '<button class="btn small" data-act="cf-dep" data-id="' + c.id + '">Depositar</button>' +
+        '<button class="btn small ghost" data-act="cf-ret" data-id="' + c.id + '">Retirar</button>' +
+        '<button class="btn small danger" data-act="cf-del" data-id="' + c.id +
+        '">Excluir</button></div>';
+
+      if (movs.length) {
+        html += '<table style="margin-top:10px"><thead><tr><th>Data</th><th>Tipo</th>' +
+          '<th>Valor</th><th></th></tr></thead><tbody>';
+        movs.slice(0, 10).forEach(function (m) {
+          html += '<tr><td>' + fmtDate(m.data) + '</td><td>' +
+            (m.tipo === 'retirada' ? '<span class="badge last">Retirada</span>'
+              : '<span class="badge ok">Depósito</span>') + '</td>' +
+            '<td class="' + (m.tipo === 'retirada' ? 'out' : 'in') + '">' + brl(m.valor) + '</td>' +
+            '<td><button class="btn danger small" data-act="cf-mov-del" data-id="' + m.id +
+            '">Excluir</button></td></tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+    });
+
+    el('cfPanel').innerHTML = html;
+  }
+
+  /* ---------- render: emergência ---------- */
+  function renderEmergencia() {
+    var saldo = saldoEmergencia();
+    var meta = S.emergenciaMeta || 0;
+    var pct = meta > 0 ? Math.min(100, saldo / meta * 100) : 0;
+    var falta = Math.max(0, meta - saldo);
+
+    var html = '<div class="card"><h3>Reserva de emergência</h3>' +
+      '<div class="stats">' +
+      '<div class="stat"><span>Guardado</span><strong class="in">' + brl(saldo) + '</strong></div>' +
+      '<div class="stat"><span>Meta</span><strong>' + brl(meta) + '</strong></div>' +
+      '<div class="stat"><span>Falta</span><strong class="out">' + brl(falta) + '</strong></div>' +
+      '</div>' +
+      '<div class="bar" style="margin-top:8px"><span>Progresso</span><span>' +
+      pct.toFixed(0) + '%</span><div class="track"><div class="fill" style="width:' +
+      pct + '%"></div></div></div></div>';
+
+    html += '<div class="card"><h3>Movimentos</h3>';
+    if (!S.emergencias.length) {
+      html += '<p class="empty">Nenhum movimento registrado.</p>';
+    } else {
+      var movs = S.emergencias.slice().sort(function (a, b) {
+        return String(b.data).localeCompare(String(a.data));
+      });
+      html += '<table><thead><tr><th>Data</th><th>Tipo</th><th>Valor</th>' +
+        '<th>Obs.</th><th></th></tr></thead><tbody>';
+      movs.forEach(function (m) {
+        html += '<tr><td>' + fmtDate(m.data) + '</td><td>' +
+          (m.tipo === 'retirada' ? '<span class="badge last">Retirada</span>'
+            : '<span class="badge ok">Depósito</span>') + '</td>' +
+          '<td class="' + (m.tipo === 'retirada' ? 'out' : 'in') + '">' + brl(m.valor) + '</td>' +
+          '<td>' + esc(m.obs || '—') + '</td>' +
+          '<td><button class="btn danger small" data-act="em-del" data-id="' + m.id +
+          '">Excluir</button></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '</div>';
+
+    el('emPanel').innerHTML = html;
+  }
+
   /* ---------- render: calendário ---------- */
   function renderCalendario() {
     var mes = el('calMes').value || mesKey(new Date());
@@ -666,8 +1181,8 @@
     var offset = primeiro.getDay();
 
     var comComp = {}, comAnot = {};
-    S.compromissos.forEach(function (c) { if (c.data.slice(0, 7) === mes) comComp[c.data] = true; });
-    S.anotacoes.forEach(function (a) { if (a.data.slice(0, 7) === mes) comAnot[a.data] = true; });
+    S.compromissos.forEach(function (c) { if (String(c.data).slice(0, 7) === mes) comComp[c.data] = true; });
+    S.notas.forEach(function (a) { if (String(a.data).slice(0, 7) === mes) comAnot[a.data] = true; });
 
     var html = '';
     ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(function (d) {
@@ -683,22 +1198,26 @@
     }
     el('calGrid').innerHTML = html;
 
-    var comps = S.compromissos.filter(function (c) { return c.data.slice(0, 7) === mes; })
-      .sort(function (a, b) { return (a.data + a.hora).localeCompare(b.data + b.hora); });
+    var comps = S.compromissos.filter(function (c) { return String(c.data).slice(0, 7) === mes; })
+      .sort(function (a, b) {
+        return (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''));
+      });
     if (!comps.length) {
       el('cpList').innerHTML = '<p class="empty">Nenhum compromisso neste mês.</p>';
     } else {
-      var h = '<table><thead><tr><th>Data</th><th>Hora</th><th>Compromisso</th><th></th></tr></thead><tbody>';
+      var h = '<table><thead><tr><th>Data</th><th>Hora</th><th>Compromisso</th>' +
+        '<th></th></tr></thead><tbody>';
       comps.forEach(function (c) {
         h += '<tr><td>' + fmtDate(c.data) + '</td><td>' + esc(c.hora || '—') + '</td>' +
           '<td>' + esc(c.titulo) + '</td>' +
-          '<td><button class="btn danger small" data-act="cp-del" data-id="' + c.id + '">Excluir</button></td></tr>';
+          '<td><button class="btn danger small" data-act="cp-del" data-id="' + c.id +
+          '">Excluir</button></td></tr>';
       });
       el('cpList').innerHTML = h + '</tbody></table>';
     }
 
-    var anots = S.anotacoes.filter(function (a) { return a.data.slice(0, 7) === mes; })
-      .sort(function (a, b) { return a.data.localeCompare(b.data); });
+    var anots = S.notas.filter(function (a) { return String(a.data).slice(0, 7) === mes; })
+      .sort(function (a, b) { return String(a.data).localeCompare(String(b.data)); });
     if (!anots.length) {
       el('anList').innerHTML = '<p class="empty">Nenhuma anotação neste mês.</p>';
     } else {
@@ -707,24 +1226,52 @@
         h2 += '<div style="border-bottom:1px solid var(--line);padding:10px 0">' +
           '<div style="display:flex;justify-content:space-between;gap:8px">' +
           '<strong style="font-size:.85rem">' + fmtDate(a.data) + '</strong>' +
-          '<button class="btn danger small" data-act="an-del" data-id="' + a.id + '">Excluir</button></div>' +
-          '<p style="margin:6px 0 0;font-size:.88rem;line-height:1.45">' + esc(a.texto) + '</p></div>';
+          '<button class="btn danger small" data-act="an-del" data-id="' + a.id +
+          '">Excluir</button></div>' +
+          '<p style="margin:6px 0 0;font-size:.88rem;line-height:1.45;white-space:pre-wrap">' +
+          esc(a.texto) + '</p></div>';
       });
       el('anList').innerHTML = h2;
     }
+  }
+
+  /* ---------- render: backup ---------- */
+  function renderBackup() {
+    var itens = [
+      ['Caixas abertos', Object.keys(S.caixas).length],
+      ['Lançamentos', S.lancamentos.length],
+      ['Gastos fixos', S.fixos.length],
+      ['Cartões', S.cartoesCredito.length],
+      ['Compras no crédito', S.comprasCredito.length],
+      ['Cofrinhos', S.cofrinhos.length],
+      ['Movimentos de cofrinho', S.movCofrinho.length],
+      ['Movimentos de emergência', S.emergencias.length],
+      ['Compromissos', S.compromissos.length],
+      ['Anotações', S.notas.length]
+    ];
+    var html = '<table><tbody>';
+    itens.forEach(function (i) {
+      html += '<tr><td>' + i[0] + '</td><td style="text-align:right"><strong>' +
+        i[1] + '</strong></td></tr>';
+    });
+    html += '</tbody></table>';
+    el('bkPanel').innerHTML = html;
   }
 
   function renderAll() {
     renderCaixa();
     renderRelatorios();
     renderGastos();
+    renderCartoes();
+    renderCofrinhos();
+    renderEmergencia();
     renderCalendario();
+    renderBackup();
   }
 
-  /* ---------- modais de gasto ---------- */
+  /* ---------- modais ---------- */
   function abrirModalPagamento(id, mes) {
-    var g = null;
-    S.gastos.forEach(function (x) { if (x.id === id) g = x; });
+    var g = findGasto(id);
     if (!g) return;
     var v = valorParcela(g, mes);
     var d = descricaoParcela(g, mes);
@@ -744,14 +1291,15 @@
         '<label for="mData">Data do lançamento</label>' +
         '<input type="date" id="mData" value="' + todayISO() + '" />' +
         '<label for="mValor">Valor</label>' +
-        '<input id="mValor" inputmode="decimal" value="' + String(v.toFixed(2)).replace('.', ',') + '" />' +
+        '<input id="mValor" inputmode="decimal" value="' +
+        String(v.toFixed(2)).replace('.', ',') + '" />' +
         '<label for="mDesc">Descrição</label>' +
         '<input id="mDesc" value="' + esc(d) + '" />' +
         '</div>' +
         '<div class="actions">' +
         '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
-        '<button class="btn" data-act="pag-confirmar" data-id="' + id + '" data-mes="' + mes + '">Confirmar</button>' +
-        '</div>'
+        '<button class="btn" data-act="pag-confirmar" data-id="' + id + '" data-mes="' + mes +
+        '">Confirmar</button></div>'
       );
     } else {
       openModal(
@@ -763,15 +1311,14 @@
           : '<p class="hint">Nenhum lançamento vinculado no caixa.</p>') +
         '<div class="actions">' +
         '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
-        '<button class="btn danger" data-act="pag-desmarcar" data-id="' + id + '" data-mes="' + mes + '">Desmarcar</button>' +
-        '</div>'
+        '<button class="btn danger" data-act="pag-desmarcar" data-id="' + id +
+        '" data-mes="' + mes + '">Desmarcar</button></div>'
       );
     }
   }
 
   function abrirModalEdicao(id, mes) {
-    var g = null;
-    S.gastos.forEach(function (x) { if (x.id === id) g = x; });
+    var g = findGasto(id);
     if (!g) return;
     var info = parcelaInfo(g, mes);
     var vAtual = valorParcela(g, mes);
@@ -780,7 +1327,8 @@
     var opcoes = '';
     if (g.parcelado && info.aplica) {
       opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="parcela" checked />' +
-        '<span>Apenas esta parcela (' + info.indice + 'x' + info.total + ' — ' + fmtMes(mes) + ')</span></label>';
+        '<span>Apenas esta parcela (' + info.indice + 'x' + info.total + ' — ' +
+        fmtMes(mes) + ')</span></label>';
       if (info.indice < info.total) {
         opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="proximas" />' +
           '<span>Esta e as próximas (' + info.indice + 'x' + info.total + ' até ' +
@@ -795,38 +1343,103 @@
 
     openModal(
       '<h3>Editar gasto</h3>' +
-      '<p class="hint">' + fmtMes(mes) + (g.parcelado ? ' · parcela ' + info.indice + ' de ' + info.total : '') + '</p>' +
+      '<p class="hint">' + fmtMes(mes) +
+      (g.parcelado ? ' · parcela ' + info.indice + ' de ' + info.total : '') + '</p>' +
       '<label for="mDesc">Despesa</label>' +
       '<input id="mDesc" value="' + esc(dAtual) + '" />' +
       '<label for="mValor">Valor em reais</label>' +
-      '<input id="mValor" inputmode="decimal" value="' + String(vAtual.toFixed(2)).replace('.', ',') + '" />' +
+      '<input id="mValor" inputmode="decimal" value="' +
+      String(vAtual.toFixed(2)).replace('.', ',') + '" />' +
       '<label>Aplicar em</label>' + opcoes +
       '<div class="actions">' +
       '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
-      '<button class="btn" data-act="edit-salvar" data-id="' + id + '" data-mes="' + mes + '">Salvar</button>' +
-      '</div>'
+      '<button class="btn" data-act="edit-salvar" data-id="' + id + '" data-mes="' + mes +
+      '">Salvar</button></div>'
     );
   }
 
   function abrirModalHistorico(id) {
-    var g = null;
-    S.gastos.forEach(function (x) { if (x.id === id) g = x; });
+    var g = findGasto(id);
     if (!g) return;
     var h = '<h3>Histórico de alterações</h3>' +
       '<p class="hint">' + esc(g.descricao) + ' · criado em ' +
-      fmtDate((g.criadoEm || '').slice(0, 10)) + '</p>';
+      fmtDate(String(g.criadoEm || '').slice(0, 10)) + '</p>';
     if (!g.historico || !g.historico.length) {
       h += '<p class="empty">Nenhuma alteração registrada.</p>';
     } else {
       g.historico.slice().reverse().forEach(function (x) {
         var quando = new Date(x.em);
-        h += '<div class="hist"><strong>' + x.campo + '</strong><br />' +
+        h += '<div class="hist"><strong>' + esc(x.campo) + '</strong><br />' +
           'de ' + esc(x.de) + ' para ' + esc(x.para) + '<br />' +
           quando.toLocaleString('pt-BR') + ' · escopo: ' + esc(x.escopo) + '</div>';
       });
     }
     h += '<div class="actions"><button class="btn" data-act="modal-close">Fechar</button></div>';
     openModal(h);
+  }
+
+  function abrirModalCofrinho(id, tipo) {
+    var cf = findCofrinho(id);
+    if (!cf) return;
+    openModal(
+      '<h3>' + (tipo === 'retirada' ? 'Retirar do cofrinho' : 'Depositar no cofrinho') + '</h3>' +
+      '<p class="hint">' + esc(cf.nome) + ' · saldo ' + brl(saldoCofrinho(cf.id)) + '</p>' +
+      '<label for="mValor">Valor em reais</label>' +
+      '<input id="mValor" inputmode="decimal" placeholder="0,00" />' +
+      '<label for="mData">Data</label>' +
+      '<input type="date" id="mData" value="' + todayISO() + '" />' +
+      '<label for="mObs">Observação</label><input id="mObs" />' +
+      '<div class="actions">' +
+      '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
+      '<button class="btn" data-act="cf-mov-confirmar" data-id="' + cf.id + '" data-tipo="' +
+      tipo + '">Confirmar</button></div>'
+    );
+  }
+
+  function abrirModalFatura(id, mes) {
+    var ct = findCartao(id);
+    if (!ct) return;
+    var tot = totalFatura(id, mes);
+    var pago = faturaPaga(id, mes);
+    var vinc = lancamentoCartao(id, mes);
+
+    if (!pago) {
+      openModal(
+        '<h3>Pagar fatura</h3>' +
+        '<p class="hint">' + esc(ct.nome) + ' · ' + fmtMes(mes) + ' · ' + brl(tot) + '</p>' +
+        '<label class="chk"><input type="checkbox" id="mReg" ' +
+        (vinc ? 'disabled' : 'checked') + ' />' +
+        '<span>Registrar também no caixa' +
+        (vinc ? ' <span class="badge ok">já lançado em ' + fmtDate(vinc.data) + '</span>' : '') +
+        '</span></label>' +
+        '<div id="mCampos"' + (vinc ? ' style="display:none"' : '') + '>' +
+        '<label for="mData">Data do lançamento</label>' +
+        '<input type="date" id="mData" value="' + todayISO() + '" />' +
+        '<label for="mValor">Valor</label>' +
+        '<input id="mValor" inputmode="decimal" value="' +
+        String(tot.toFixed(2)).replace('.', ',') + '" />' +
+        '<label for="mDesc">Descrição</label>' +
+        '<input id="mDesc" value="' + esc('Fatura ' + ct.nome + ' ' + fmtMes(mes)) + '" />' +
+        '</div>' +
+        '<div class="actions">' +
+        '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
+        '<button class="btn" data-act="ct-pag-confirmar" data-id="' + id + '" data-mes="' + mes +
+        '">Confirmar</button></div>'
+      );
+    } else {
+      openModal(
+        '<h3>Desmarcar fatura</h3>' +
+        '<p class="hint">' + esc(ct.nome) + ' · ' + fmtMes(mes) + ' · ' + brl(tot) + '</p>' +
+        (vinc
+          ? '<label class="chk"><input type="checkbox" id="mRem" checked />' +
+            '<span>Remover também o lançamento do caixa de ' + fmtDate(vinc.data) + '</span></label>'
+          : '<p class="hint">Nenhum lançamento vinculado no caixa.</p>') +
+        '<div class="actions">' +
+        '<button class="btn ghost" data-act="modal-close">Cancelar</button>' +
+        '<button class="btn danger" data-act="ct-pag-desmarcar" data-id="' + id +
+        '" data-mes="' + mes + '">Desmarcar</button></div>'
+      );
+    }
   }
 
   function aplicarEdicao(g, mes, escopo, novaDesc, novoValor) {
@@ -867,26 +1480,26 @@
     if (!b) return;
     var act = b.dataset.act;
     var data = el('cxData').value || todayISO();
-    var c, g;
+    var c, g, ct, cf, mes, tipo, desc, cat, valor, n;
 
     switch (act) {
       case 'cx-abrir':
         c = ensureCaixa(data);
         c.saldoInicial = num(el('cxIni').value);
-        save(); renderCaixa(); toast('Caixa aberto');
+        save(); renderAll(); toast('Caixa aberto');
         break;
 
       case 'cx-add':
         c = getCaixa(data);
         if (!c) { toast('Abra o caixa primeiro'); return; }
-        var tipo = el('cxTipo').value;
-        var desc = el('cxDesc').value.trim();
-        var cat = el('cxCat').value.trim() || 'Sem categoria';
-        var valor = num(el('cxValor').value);
+        tipo = el('cxTipo').value;
+        desc = el('cxDesc').value.trim();
+        cat = el('cxCat').value.trim() || 'Sem categoria';
+        valor = num(el('cxValor').value);
         if (!desc) { toast('Informe a descrição'); return; }
         if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
-        c.lancamentos.push({ id: uid(), tipo: tipo, descricao: desc, categoria: cat,
-          valor: valor, criadoEm: new Date().toISOString() });
+        S.lancamentos.push({ id: uid(), data: data, tipo: tipo, descricao: desc,
+          categoria: cat, valor: valor, criadoEm: new Date().toISOString() });
         recalcFechamento(c);
         save(); renderAll(); toast('Lançamento adicionado');
         break;
@@ -909,27 +1522,26 @@
         break;
 
       case 'cx-del':
+        S.lancamentos = S.lancamentos.filter(function (l) { return l.id !== b.dataset.id; });
         c = getCaixa(data);
-        if (!c) return;
-        c.lancamentos = c.lancamentos.filter(function (l) { return l.id !== b.dataset.id; });
         recalcFechamento(c);
         save(); renderAll(); toast('Lançamento excluído');
         break;
 
       case 'g-add':
-        var mes = el('gfMes').value;
-        var gd = el('gfDesc').value.trim();
-        var gv = num(el('gfValor').value);
+        mes = el('gfMes').value;
+        desc = el('gfDesc').value.trim();
+        valor = num(el('gfValor').value);
         var parc = el('gfParc').value === 'sim';
-        var n = parseInt(el('gfN').value, 10) || 1;
+        n = parseInt(el('gfN').value, 10) || 1;
         if (!mes) { toast('Escolha o mês'); return; }
-        if (!gd) { toast('Informe a despesa'); return; }
-        if (gv <= 0) { toast('Informe um valor maior que zero'); return; }
+        if (!desc) { toast('Informe a despesa'); return; }
+        if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
         if (parc && (n < 2 || n > 60)) { toast('Número de parcelas entre 2 e 60'); return; }
-        S.gastos.push({ id: uid(), mes: mes, descricao: gd, valor: gv,
+        S.fixos.push({ id: uid(), mes: mes, descricao: desc, valor: valor,
           parcelado: parc, parcelas: parc ? n : 1, ajustes: {}, historico: [],
           criadoEm: new Date().toISOString() });
-        save(); renderGastos(); toast('Gasto adicionado');
+        save(); renderAll(); toast('Gasto adicionado');
         break;
 
       case 'g-pago':
@@ -945,65 +1557,54 @@
         break;
 
       case 'g-del':
-        g = null;
-        S.gastos.forEach(function (x) { if (x.id === b.dataset.id) g = x; });
+        g = findGasto(b.dataset.id);
         if (!g) return;
-        if (!confirm('Excluir "' + g.descricao + '"? Os lançamentos vinculados no caixa também serão removidos.')) return;
-        Object.keys(S.caixas).forEach(function (k) {
-          var cx = S.caixas[k];
-          cx.lancamentos = (cx.lancamentos || []).filter(function (l) {
-            return !(l.origem && l.origem.gastoId === g.id);
-          });
-          recalcFechamento(cx);
+        if (!confirm('Excluir "' + g.descricao + '"? Os lançamentos vinculados no caixa ' +
+          'também serão removidos.')) return;
+        S.lancamentos = S.lancamentos.filter(function (l) {
+          return !(l.origem && l.origem.gastoId === g.id);
         });
-        Object.keys(S.pagamentos).forEach(function (k) {
-          if (k.indexOf(g.id + '|') === 0) delete S.pagamentos[k];
-        });
-        S.gastos = S.gastos.filter(function (x) { return x.id !== g.id; });
+        S.fixosPagos = S.fixosPagos.filter(function (k) { return k.indexOf(g.id + '|') !== 0; });
+        S.fixos = S.fixos.filter(function (x) { return x.id !== g.id; });
+        Object.keys(S.caixas).forEach(function (k) { recalcFechamento(S.caixas[k]); });
         save(); renderAll(); toast('Gasto excluído');
         break;
 
       case 'pag-confirmar':
-        g = null;
-        S.gastos.forEach(function (x) { if (x.id === b.dataset.id) g = x; });
+        g = findGasto(b.dataset.id);
         if (!g) return;
-        var mesP = b.dataset.mes;
+        mes = b.dataset.mes;
         var reg = el('mReg') ? el('mReg').checked : false;
-        S.pagamentos[keyPag(g.id, mesP)] = true;
+        if (S.fixosPagos.indexOf(keyPag(g.id, mes)) < 0) S.fixosPagos.push(keyPag(g.id, mes));
         if (reg) {
           var dta = el('mData').value || todayISO();
           var vl = num(el('mValor').value);
-          var ds = el('mDesc').value.trim() || descricaoParcela(g, mesP);
-          var cx = ensureCaixa(dta);
-          cx.lancamentos.push({ id: uid(), tipo: 'saida', descricao: ds,
+          var ds = el('mDesc').value.trim() || descricaoParcela(g, mes);
+          c = ensureCaixa(dta);
+          S.lancamentos.push({ id: uid(), data: dta, tipo: 'saida', descricao: ds,
             categoria: 'Gasto fixo', valor: vl,
-            origem: { gastoId: g.id, mes: mesP }, criadoEm: new Date().toISOString() });
-          recalcFechamento(cx);
+            origem: { gastoId: g.id, mes: mes }, criadoEm: new Date().toISOString() });
+          recalcFechamento(c);
         }
         save(); closeModal(); renderAll(); toast('Pagamento registrado');
         break;
 
       case 'pag-desmarcar':
-        g = null;
-        S.gastos.forEach(function (x) { if (x.id === b.dataset.id) g = x; });
+        g = findGasto(b.dataset.id);
         if (!g) return;
-        var mesD = b.dataset.mes;
-        delete S.pagamentos[keyPag(g.id, mesD)];
+        mes = b.dataset.mes;
+        S.fixosPagos = S.fixosPagos.filter(function (k) { return k !== keyPag(g.id, mes); });
         if (el('mRem') && el('mRem').checked) {
-          Object.keys(S.caixas).forEach(function (k) {
-            var cx2 = S.caixas[k];
-            cx2.lancamentos = (cx2.lancamentos || []).filter(function (l) {
-              return !(l.origem && l.origem.gastoId === g.id && l.origem.mes === mesD);
-            });
-            recalcFechamento(cx2);
+          S.lancamentos = S.lancamentos.filter(function (l) {
+            return !(l.origem && l.origem.gastoId === g.id && l.origem.mes === mes);
           });
         }
+        Object.keys(S.caixas).forEach(function (k) { recalcFechamento(S.caixas[k]); });
         save(); closeModal(); renderAll(); toast('Pagamento desmarcado');
         break;
 
       case 'edit-salvar':
-        g = null;
-        S.gastos.forEach(function (x) { if (x.id === b.dataset.id) g = x; });
+        g = findGasto(b.dataset.id);
         if (!g) return;
         var sel = document.querySelector('input[name="mEscopo"]:checked');
         var escopo = sel ? sel.value : 'tudo';
@@ -1013,6 +1614,157 @@
         if (nv <= 0) { toast('Informe um valor maior que zero'); return; }
         aplicarEdicao(g, b.dataset.mes, escopo, nd, nv);
         save(); closeModal(); renderAll(); toast('Gasto atualizado');
+        break;
+
+      case 'ct-add':
+        var nome = el('ctNome').value.trim();
+        var lim = num(el('ctLimite').value);
+        if (!nome) { toast('Informe o nome do cartão'); return; }
+        S.cartoesCredito.push({ id: uid(), nome: nome, limite: lim,
+          fechamento: parseInt(el('ctFech').value, 10) || 1,
+          vencimento: parseInt(el('ctVenc').value, 10) || 10 });
+        el('ctNome').value = '';
+        el('ctLimite').value = '';
+        save(); renderAll(); toast('Cartão adicionado');
+        break;
+
+      case 'ct-del':
+        ct = findCartao(b.dataset.id);
+        if (!ct) return;
+        if (!confirm('Excluir o cartão "' + ct.nome + '"? As compras e os lançamentos ' +
+          'vinculados também serão removidos.')) return;
+        S.comprasCredito = S.comprasCredito.filter(function (x) { return x.cartaoId !== ct.id; });
+        S.faturasPagas = S.faturasPagas.filter(function (k) {
+          return k.indexOf(ct.id + '|') !== 0;
+        });
+        S.lancamentos = S.lancamentos.filter(function (l) {
+          return !(l.origem && l.origem.cartaoId === ct.id);
+        });
+        S.cartoesCredito = S.cartoesCredito.filter(function (x) { return x.id !== ct.id; });
+        Object.keys(S.caixas).forEach(function (k) { recalcFechamento(S.caixas[k]); });
+        save(); renderAll(); toast('Cartão excluído');
+        break;
+
+      case 'cc-add':
+        var cid = el('ccCartao').value;
+        desc = el('ccDesc').value.trim();
+        valor = num(el('ccValor').value);
+        n = parseInt(el('ccN').value, 10) || 1;
+        if (!cid) { toast('Cadastre um cartão primeiro'); return; }
+        if (!desc) { toast('Informe a descrição'); return; }
+        if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
+        if (n < 1 || n > 60) { toast('Parcelas entre 1 e 60'); return; }
+        S.comprasCredito.push({ id: uid(), cartaoId: cid, descricao: desc, valor: valor,
+          data: el('ccData').value || todayISO(), parcelas: n,
+          categoria: el('ccCat').value.trim() || 'Sem categoria' });
+        el('ccDesc').value = '';
+        el('ccValor').value = '';
+        el('ccN').value = '1';
+        save(); renderAll(); toast('Compra adicionada');
+        break;
+
+      case 'cc-del':
+        S.comprasCredito = S.comprasCredito.filter(function (x) { return x.id !== b.dataset.id; });
+        save(); renderAll(); toast('Compra excluída');
+        break;
+
+      case 'ct-pagar':
+        abrirModalFatura(b.dataset.id, b.dataset.mes);
+        break;
+
+      case 'ct-pag-confirmar':
+        ct = findCartao(b.dataset.id);
+        if (!ct) return;
+        mes = b.dataset.mes;
+        var regF = el('mReg') ? el('mReg').checked : false;
+        if (S.faturasPagas.indexOf(ct.id + '|' + mes) < 0) S.faturasPagas.push(ct.id + '|' + mes);
+        if (regF) {
+          var dtaF = el('mData').value || todayISO();
+          var vlF = num(el('mValor').value);
+          var dsF = el('mDesc').value.trim() || ('Fatura ' + ct.nome + ' ' + fmtMes(mes));
+          c = ensureCaixa(dtaF);
+          S.lancamentos.push({ id: uid(), data: dtaF, tipo: 'saida', descricao: dsF,
+            categoria: 'Cartão de crédito', valor: vlF,
+            origem: { cartaoId: ct.id, mes: mes }, criadoEm: new Date().toISOString() });
+          recalcFechamento(c);
+        }
+        save(); closeModal(); renderAll(); toast('Fatura paga');
+        break;
+
+      case 'ct-pag-desmarcar':
+        ct = findCartao(b.dataset.id);
+        if (!ct) return;
+        mes = b.dataset.mes;
+        S.faturasPagas = S.faturasPagas.filter(function (k) { return k !== ct.id + '|' + mes; });
+        if (el('mRem') && el('mRem').checked) {
+          S.lancamentos = S.lancamentos.filter(function (l) {
+            return !(l.origem && l.origem.cartaoId === ct.id && l.origem.mes === mes);
+          });
+        }
+        Object.keys(S.caixas).forEach(function (k) { recalcFechamento(S.caixas[k]); });
+        save(); closeModal(); renderAll(); toast('Fatura desmarcada');
+        break;
+
+      case 'cf-add':
+        var cfNome = el('cfNome').value.trim();
+        if (!cfNome) { toast('Informe o nome do cofrinho'); return; }
+        S.cofrinhos.push({ id: uid(), nome: cfNome, meta: num(el('cfMeta').value) });
+        el('cfNome').value = '';
+        el('cfMeta').value = '';
+        save(); renderAll(); toast('Cofrinho criado');
+        break;
+
+      case 'cf-dep':
+        abrirModalCofrinho(b.dataset.id, 'deposito');
+        break;
+
+      case 'cf-ret':
+        abrirModalCofrinho(b.dataset.id, 'retirada');
+        break;
+
+      case 'cf-mov-confirmar':
+        cf = findCofrinho(b.dataset.id);
+        if (!cf) return;
+        valor = num(el('mValor').value);
+        if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
+        S.movCofrinho.push({ id: uid(), cofrinhoId: cf.id, tipo: b.dataset.tipo,
+          valor: valor, data: el('mData').value || todayISO(),
+          obs: el('mObs').value.trim() });
+        save(); closeModal(); renderAll(); toast('Movimento registrado');
+        break;
+
+      case 'cf-mov-del':
+        S.movCofrinho = S.movCofrinho.filter(function (m) { return m.id !== b.dataset.id; });
+        save(); renderAll(); toast('Movimento excluído');
+        break;
+
+      case 'cf-del':
+        cf = findCofrinho(b.dataset.id);
+        if (!cf) return;
+        if (!confirm('Excluir o cofrinho "' + cf.nome + '" e seus movimentos?')) return;
+        S.movCofrinho = S.movCofrinho.filter(function (m) { return m.cofrinhoId !== cf.id; });
+        S.cofrinhos = S.cofrinhos.filter(function (x) { return x.id !== cf.id; });
+        save(); renderAll(); toast('Cofrinho excluído');
+        break;
+
+      case 'em-meta':
+        S.emergenciaMeta = num(el('emMeta').value);
+        save(); renderAll(); toast('Meta salva');
+        break;
+
+      case 'em-add':
+        valor = num(el('emValor').value);
+        if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
+        S.emergencias.push({ id: uid(), tipo: el('emTipo').value, valor: valor,
+          data: el('emData').value || todayISO(), obs: el('emObs').value.trim() });
+        el('emValor').value = '';
+        el('emObs').value = '';
+        save(); renderAll(); toast('Movimento adicionado');
+        break;
+
+      case 'em-del':
+        S.emergencias = S.emergencias.filter(function (m) { return m.id !== b.dataset.id; });
+        save(); renderAll(); toast('Movimento excluído');
         break;
 
       case 'modal-close':
@@ -1028,18 +1780,18 @@
 
       case 'cp-add':
         var cd = el('cpData').value;
-        var ct = el('cpTit').value.trim();
+        var ctit = el('cpTit').value.trim();
         if (!cd) { toast('Informe a data'); return; }
-        if (!ct) { toast('Informe o compromisso'); return; }
-        S.compromissos.push({ id: uid(), data: cd, hora: el('cpHora').value, titulo: ct });
+        if (!ctit) { toast('Informe o compromisso'); return; }
+        S.compromissos.push({ id: uid(), data: cd, hora: el('cpHora').value, titulo: ctit });
         el('cpTit').value = '';
         el('cpHora').value = '';
-        save(); renderCalendario(); toast('Compromisso adicionado');
+        save(); renderAll(); toast('Compromisso adicionado');
         break;
 
       case 'cp-del':
         S.compromissos = S.compromissos.filter(function (x) { return x.id !== b.dataset.id; });
-        save(); renderCalendario(); toast('Compromisso excluído');
+        save(); renderAll(); toast('Compromisso excluído');
         break;
 
       case 'an-add':
@@ -1047,21 +1799,21 @@
         var at = el('anTxt').value.trim();
         if (!ad) { toast('Informe a data'); return; }
         if (!at) { toast('Escreva a anotação'); return; }
-        S.anotacoes.push({ id: uid(), data: ad, texto: at });
+        S.notas.push({ id: uid(), data: ad, texto: at });
         el('anTxt').value = '';
-        save(); renderCalendario(); toast('Anotação salva');
+        save(); renderAll(); toast('Anotação salva');
         break;
 
       case 'an-del':
-        S.anotacoes = S.anotacoes.filter(function (x) { return x.id !== b.dataset.id; });
-        save(); renderCalendario(); toast('Anotação excluída');
+        S.notas = S.notas.filter(function (x) { return x.id !== b.dataset.id; });
+        save(); renderAll(); toast('Anotação excluída');
         break;
 
       case 'bk-export':
         var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'meu-financeiro-backup-' + todayISO() + '.json';
+        a.download = 'backup-financeiro-' + todayISO() + '.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1078,13 +1830,7 @@
           try {
             var d = JSON.parse(reader.result);
             if (!d || typeof d !== 'object') throw new Error('formato');
-            S = {
-              caixas: d.caixas || {},
-              gastos: Array.isArray(d.gastos) ? d.gastos : [],
-              pagamentos: d.pagamentos || {},
-              compromissos: Array.isArray(d.compromissos) ? d.compromissos : [],
-              anotacoes: Array.isArray(d.anotacoes) ? d.anotacoes : []
-            };
+            S = normalize(d);
             save(); renderAll(); toast('Backup restaurado');
           } catch (err) {
             toast('Arquivo inválido');
@@ -1107,9 +1853,12 @@
     el('cxData').value = todayISO();
     el('rpData').value = todayISO();
     el('gfMes').value = mesKey(new Date());
+    el('ctMes').value = mesKey(new Date());
     el('calMes').value = mesKey(new Date());
+    el('ccData').value = todayISO();
     el('cpData').value = todayISO();
     el('anData').value = todayISO();
+    el('emData').value = todayISO();
     diaSel = todayISO();
 
     el('tabs').addEventListener('click', function (e) {
@@ -1127,9 +1876,14 @@
     el('rpPeriodo').addEventListener('change', renderRelatorios);
     el('rpData').addEventListener('change', renderRelatorios);
     el('gfMes').addEventListener('change', renderGastos);
+    el('ctMes').addEventListener('change', renderCartoes);
     el('calMes').addEventListener('change', renderCalendario);
     el('gfParc').addEventListener('change', function (e) {
       el('gfN').disabled = e.target.value !== 'sim';
+    });
+
+    el('modal').addEventListener('click', function (e) {
+      if (e.target === el('modal')) closeModal();
     });
 
     document.addEventListener('click', onClick);

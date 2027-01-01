@@ -180,7 +180,7 @@
         </div>
         <div>
           <label for="gfN">Número de parcelas</label>
-          <input type="number" id="gfN" min="2" max="60" value="2" disabled />
+          <input type="number" id="gfN" min="1" max="60" value="1" disabled />
         </div>
       </div>
       <button class="btn" data-act="g-add" style="margin-top:12px">Adicionar gasto</button>
@@ -1570,14 +1570,14 @@
         if (!mes) { toast('Escolha o mês'); return; }
         if (!desc) { toast('Informe a despesa'); return; }
         if (valor <= 0) { toast('Informe um valor maior que zero'); return; }
-        if (parc && (n < 2 || n > 60)) { toast('Número de parcelas entre 2 e 60'); return; }
+        if (parc && (n < 1 || n > 60)) { toast('Número de parcelas entre 1 e 60'); return; }
         S.fixos.push({ id: uid(), mes: mes, descricao: desc, valor: valor,
           parcelado: parc, parcelas: parc ? n : 1, ajustes: {}, historico: [],
           criadoEm: new Date().toISOString() });
         el('gfDesc').value = '';
         el('gfValor').value = '';
         el('gfParc').value = 'nao';
-        el('gfN').value = '2';
+        el('gfN').value = '1';
         el('gfN').disabled = true;
         save(); renderAll(); toast('Gasto adicionado');
         el('gfDesc').focus();

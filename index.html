@@ -610,7 +610,7 @@
 
   /* ---------- gastos fixos ---------- */
   function parcelaInfo(g, mes) {
-    if (!g.parcelado) return { aplica: g.mes === mes, indice: 1, total: 1 };
+    if (!g.parcelado) return { aplica: mes >= g.mes, indice: 1, total: 1 };
     var d = monthsDiff(g.mes, mes);
     if (d < 0 || d >= g.parcelas) return { aplica: false, indice: 0, total: g.parcelas };
     return { aplica: true, indice: d + 1, total: g.parcelas };
@@ -630,7 +630,16 @@
   function keyPag(id, mes) { return id + '|' + mes; }
   function estaPago(id, mes) { return S.fixosPagos.indexOf(keyPag(id, mes)) > -1; }
   function gastosDoMes(mes) {
-    return S.fixos.filter(function (g) { return parcelaInfo(g, mes).aplica; });
+    return S.fixos.filter(function (g) {
+      if (!parcelaInfo(g, mes).aplica) return false;
+      if (g.parcelado) return true;
+      // Se a mesma despesa foi relançada num mês posterior, vale o lançamento mais novo
+      var nome = String(g.descricao).trim().toLowerCase();
+      return !S.fixos.some(function (o) {
+        return !o.parcelado && o.mes > g.mes && o.mes <= mes &&
+          String(o.descricao).trim().toLowerCase() === nome;
+      });
+    });
   }
   function findGasto(id) {
     var r = null;
@@ -1359,8 +1368,10 @@
       opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="tudo" />' +
         '<span>Toda a sequência</span></label>';
     } else {
-      opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="tudo" checked />' +
-        '<span>Este gasto</span></label>';
+      opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="parcela" checked />' +
+        '<span>Apenas este mês (' + fmtMes(mes) + ')</span></label>';
+      opcoes += '<label class="opt"><input type="radio" name="mEscopo" value="tudo" />' +
+        '<span>Todos os meses</span></label>';
     }
 
     openModal(
